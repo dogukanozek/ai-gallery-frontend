@@ -15,15 +15,23 @@ function PhotoTile({
   onToggleSelect,
   onOpenPhoto,
 }) {
-  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef(null);
   const blurhashDataUrl = useMemo(
     () => decodeBlurHashToDataUrl(photo.blurhash),
     [photo.blurhash]
   );
+  const [loaded, setLoaded] = useState(() => !blurhashDataUrl);
 
   useEffect(() => {
-    setLoaded(false);
-  }, [photo.id, photo.thumb_300_url]);
+    if (!blurhashDataUrl) {
+      setLoaded(true);
+      return;
+    }
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, [blurhashDataUrl, photo.thumb_300_url]);
 
   return (
     <div
@@ -44,11 +52,13 @@ function PhotoTile({
       }}
     >
       <img
+        ref={imgRef}
         src={resolveMediaUrl(photo.thumb_300_url)}
         alt={photo.original_filename}
         loading="lazy"
         decoding="async"
         onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
         className={`photo-tile-img ${loaded ? "photo-tile-img-loaded" : ""}`}
       />
       <button
