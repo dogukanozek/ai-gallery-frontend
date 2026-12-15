@@ -1,7 +1,7 @@
 const PHASE_LABELS = {
   hashing: "Computing SHA-256 hashes...",
   deduplicating: "Checking for existing photos on server...",
-  uploading: "Uploading new photos (max 3 concurrent)...",
+  uploading: "Uploading new photos in mini-batches...",
   completed: "Import completed",
   cancelled: "Import cancelled",
 };

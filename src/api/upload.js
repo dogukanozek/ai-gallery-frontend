@@ -7,9 +7,67 @@ const HASH_CHECK_BATCH_SIZE = Number(
 const DEFAULT_CONCURRENCY = Number(
   resolveEnvValue("VITE_UPLOAD_CONCURRENCY", 3)
 );
+const DEFAULT_BATCH_SIZE = Number(
+  resolveEnvValue("VITE_UPLOAD_BATCH_SIZE", 8)
+);
+const DEFAULT_MAX_BATCH_BYTES =
+  Number(resolveEnvValue("VITE_UPLOAD_MAX_BATCH_MB", 40)) * 1024 * 1024;
 const UPLOAD_TIMEOUT_MS = Number(
   resolveEnvValue("VITE_UPLOAD_TIMEOUT_MS", 120000)
 );
+
+/**
+ * Append a Web File/Blob or a React Native { uri, name, type } descriptor to FormData.
+ */
+function appendUploadItem(formData, item) {
+  const fileObj = item.file;
+  const fallbackName = fileObj?.name || item.name || "photo.jpg";
+  if (typeof Blob !== "undefined" && fileObj instanceof Blob) {
+    formData.append("files", fileObj, fallbackName);
+  } else {
+    // React Native FormData expects the { uri, name, type } descriptor directly
+    formData.append("files", fileObj);
+  }
+  formData.append("relative_paths", item.relativePath || fallbackName);
+}
+
+/**
+ * Group files into mini-batches bounded by both file count and total payload size
+ * so HTTP overhead drops without risking oversized requests on web or mobile.
+ */
+export function buildUploadBatches(
+  items,
+  maxFiles = DEFAULT_BATCH_SIZE,
+  maxBytes = DEFAULT_MAX_BATCH_BYTES
+) {
+  const safeMaxFiles = Math.max(1, maxFiles);
+  const safeMaxBytes = Math.max(1024 * 1024, maxBytes);
+  const batches = [];
+  let current = [];
+  let currentBytes = 0;
+
+  for (const item of items) {
+    const fileSize = Number(item.file?.size || 0);
+    const exceedsCount = current.length >= safeMaxFiles;
+    const exceedsBytes =
+      current.length > 0 && currentBytes + fileSize > safeMaxBytes;
+
+    if (exceedsCount || exceedsBytes) {
+      batches.push(current);
+      current = [];
+      currentBytes = 0;
+    }
+
+    current.push(item);
+    currentBytes += fileSize;
+  }
+
+  if (current.length > 0) {
+    batches.push(current);
+  }
+
+  return batches;
+}
 
 /**
  * Check which SHA-256 hashes already exist on the server.
@@ -24,15 +82,16 @@ export async function checkHashes(hashes, client = apiClient, signal = undefined
 }
 
 /**
- * Upload a single photo item ({ file, relativePath }) to POST /api/gallery/upload/.
+ * Upload a mini-batch of photo items ({ file, relativePath }) to POST /api/gallery/upload/.
  */
-export async function uploadSinglePhoto(
-  item,
+export async function uploadPhotoBatch(
+  batchItems,
   { client = apiClient, signal = undefined, onUploadProgress = undefined } = {}
 ) {
   const formData = new FormData();
-  formData.append("files", item.file, item.file.name);
-  formData.append("relative_paths", item.relativePath || item.file.name);
+  for (const item of batchItems) {
+    appendUploadItem(formData, item);
+  }
 
   const response = await client.post("/api/gallery/upload/", formData, {
     signal,
@@ -43,15 +102,25 @@ export async function uploadSinglePhoto(
 }
 
 /**
+ * Upload a single photo item (convenience wrapper over uploadPhotoBatch).
+ */
+export async function uploadSinglePhoto(item, options = {}) {
+  return uploadPhotoBatch([item], options);
+}
+
+/**
  * Run the full import pipeline:
  * 1. Compute SHA-256 hashes client-side.
  * 2. Deduplicate against POST /api/gallery/check-hashes/.
- * 3. Upload remaining files via a concurrency-limited queue (max 3–4 parallel).
+ * 3. Upload remaining files in size-and-count bounded mini-batches via a
+ *    concurrency-limited queue (compatible with both Web and React Native).
  */
 export async function runImportQueue(
   items,
   {
     concurrency = DEFAULT_CONCURRENCY,
+    batchSize = DEFAULT_BATCH_SIZE,
+    maxBatchBytes = DEFAULT_MAX_BATCH_BYTES,
     client = apiClient,
     signal = undefined,
     onProgress = () => {},
@@ -88,7 +157,7 @@ export async function runImportQueue(
 
   emit();
 
-  // Step 1: Compute SHA-256 hashes client-side (bounded sequential/small-batch to keep UI responsive)
+  // Step 1: Compute SHA-256 hashes client-side
   const hashedItems = [];
   for (const item of items) {
     if (signal?.aborted) {
@@ -97,13 +166,14 @@ export async function runImportQueue(
       return state;
     }
     try {
-      const sha256 = await computeFileSha256(item.file);
+      const sha256 =
+        item.sha256 || (await computeFileSha256(item.file));
       hashedItems.push({ ...item, sha256 });
     } catch (err) {
       state.failed += 1;
       pushLog({
         status: "failed",
-        filename: item.relativePath || item.file.name,
+        filename: item.relativePath || item.file?.name || "unknown",
         message: err?.message || "SHA-256 computation failed",
       });
     }
@@ -133,7 +203,6 @@ export async function runImportQueue(
     }
   }
 
-  // Filter out duplicates already stored on server (or duplicated within the selection itself)
   const seenInSelection = new Set();
   const toUpload = [];
   for (const item of hashedItems) {
@@ -141,7 +210,7 @@ export async function runImportQueue(
       state.skipped += 1;
       pushLog({
         status: "skipped",
-        filename: item.relativePath || item.file.name,
+        filename: item.relativePath || item.file?.name || "unknown",
         message: "Already in gallery (SHA-256 match)",
       });
     } else {
@@ -151,69 +220,71 @@ export async function runImportQueue(
   }
   emit();
 
-  // Step 3: Concurrency-limited upload queue
+  // Step 3: Concurrency-limited mini-batch upload queue
   state.phase = "uploading";
   emit();
 
+  const batches = buildUploadBatches(toUpload, batchSize, maxBatchBytes);
   let cursor = 0;
-  const workerCount = Math.min(Math.max(1, concurrency), toUpload.length || 1);
+  const workerCount = Math.min(Math.max(1, concurrency), batches.length || 1);
 
   const worker = async () => {
-    while (cursor < toUpload.length) {
+    while (cursor < batches.length) {
       if (signal?.aborted) return;
       const currentIndex = cursor;
       cursor += 1;
-      const item = toUpload[currentIndex];
+      const batch = batches[currentIndex];
 
-      state.inProgress += 1;
+      state.inProgress += batch.length;
       emit();
 
       try {
-        const result = await uploadSinglePhoto(item, { client, signal });
-        const acceptedCount = result.accepted?.length || 0;
-        const skippedCount = result.skipped?.length || 0;
-        const errorCount = result.errors?.length || 0;
+        const result = await uploadPhotoBatch(batch, { client, signal });
 
-        if (acceptedCount > 0) {
-          state.uploaded += acceptedCount;
+        for (const acceptedItem of result.accepted || []) {
+          state.uploaded += 1;
           pushLog({
             status: "uploaded",
-            filename: item.relativePath || item.file.name,
+            filename: acceptedItem.relative_source_path || acceptedItem.filename,
             message: "Uploaded & queued for EXIF/WebP processing",
           });
-        } else if (skippedCount > 0) {
-          state.skipped += skippedCount;
+        }
+        for (const skippedItem of result.skipped || []) {
+          state.skipped += 1;
           pushLog({
             status: "skipped",
-            filename: item.relativePath || item.file.name,
+            filename: skippedItem.relative_source_path || skippedItem.filename,
             message: "Skipped as duplicate on server",
           });
-        } else if (errorCount > 0) {
-          state.failed += errorCount;
+        }
+        for (const errorItem of result.errors || []) {
+          state.failed += 1;
           pushLog({
             status: "failed",
-            filename: item.relativePath || item.file.name,
-            message: result.errors[0]?.error || "Rejected by server",
+            filename: errorItem.relative_source_path || errorItem.filename,
+            message: errorItem.error || "Rejected by server",
           });
         }
       } catch (err) {
         if (signal?.aborted || err?.name === "CanceledError") {
           return;
         }
-        state.failed += 1;
-        pushLog({
-          status: "failed",
-          filename: item.relativePath || item.file.name,
-          message: err?.message || "Upload failed",
-        });
+        state.failed += batch.length;
+        for (const item of batch) {
+          pushLog({
+            status: "failed",
+            filename: item.relativePath || item.file?.name || "unknown",
+            message: err?.message || "Batch upload failed",
+          });
+        }
       } finally {
-        state.inProgress = Math.max(0, state.inProgress - 1);
+        state.inProgress = Math.max(0, state.inProgress - batch.length);
         emit();
       }
     }
   };
 
-  if (toUpload.length > 0) {
+  if (batches.length > 0) {
     await Promise.all(Array.from({ length: workerCount }, () => worker()));
   }
 
