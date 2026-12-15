@@ -1,0 +1,57 @@
+export function TopBar({ healthQuery, onNavigateImport }) {
+  const { data, isLoading, isError } = healthQuery;
+
+  let badgeClass = "status-badge status-loading";
+  let badgeLabel = "Checking API...";
+
+  if (!isLoading) {
+    if (isError || data?.status !== "ok") {
+      badgeClass = "status-badge status-error";
+      badgeLabel = "Backend Offline";
+    } else {
+      badgeClass = "status-badge status-ok";
+      badgeLabel = "API Connected";
+    }
+  }
+
+  return (
+    <header className="topbar">
+      <div className="topbar-left">
+        <div className="brand">
+          <span className="brand-dot" aria-hidden="true" />
+          <span className="brand-title">AI Gallery</span>
+        </div>
+        <div className="search-placeholder">
+          <input
+            type="search"
+            className="search-input"
+            placeholder="Search photos, text, or scenes (coming in Phases 3–7)..."
+            disabled
+            aria-label="Search photos"
+          />
+        </div>
+      </div>
+
+      <div className="topbar-right">
+        <span
+          className={badgeClass}
+          title={
+            data?.services
+              ? `DB: ${data.services.database} | pgvector: ${data.services.pgvector} | Redis: ${data.services.redis}`
+              : "Backend connectivity status"
+          }
+        >
+          <span className="status-indicator" aria-hidden="true" />
+          {badgeLabel}
+        </span>
+        <button
+          type="button"
+          className="primary-btn"
+          onClick={onNavigateImport}
+        >
+          + Import Photos
+        </button>
+      </div>
+    </header>
+  );
+}
