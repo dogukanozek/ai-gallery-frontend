@@ -32,3 +32,16 @@ export async function mergePeople(
   });
   return response.data;
 }
+
+
+export async function reclusterPeople(
+  { threshold = undefined, resetAll = false } = {},
+  client = apiClient
+) {
+  const payload = { reset_all: resetAll };
+  if (threshold !== undefined) {
+    payload.threshold = threshold;
+  }
+  const response = await client.post("/api/gallery/people/recluster/", payload);
+  return response.data;
+}

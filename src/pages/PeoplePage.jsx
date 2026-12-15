@@ -3,6 +3,7 @@ import { resolveMediaUrl } from "../api/photos";
 import {
   useMergePeople,
   usePeople,
+  useReclusterPeople,
   useRenamePerson,
 } from "../hooks/usePeople";
 
@@ -14,6 +15,7 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
   const peopleQuery = usePeople();
   const renamePerson = useRenamePerson();
   const mergePeople = useMergePeople();
+  const reclusterPeople = useReclusterPeople();
 
   const people =
     peopleQuery.data?.pages?.flatMap((page) => page.results || []) || [];
@@ -80,6 +82,15 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
         </div>
 
         <div className="people-header-actions">
+          <button
+            type="button"
+            className="secondary-btn"
+            disabled={reclusterPeople.isPending}
+            onClick={() => reclusterPeople.mutate({})}
+            title="Re-group unnamed faces using the current similarity threshold while keeping named people"
+          >
+            {reclusterPeople.isPending ? "Re-clustering..." : "Re-cluster Faces"}
+          </button>
           {selectedIds.size > 0 && (
             <>
               <button

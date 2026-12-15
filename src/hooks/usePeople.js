@@ -3,7 +3,12 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { fetchPeople, mergePeople, renamePerson } from "../api/people";
+import {
+  fetchPeople,
+  mergePeople,
+  reclusterPeople,
+  renamePerson,
+} from "../api/people";
 
 export function usePeople() {
   return useInfiniteQuery({
@@ -30,6 +35,18 @@ export function useMergePeople() {
   return useMutation({
     mutationFn: ({ targetClusterId, sourceClusterIds }) =>
       mergePeople(targetClusterId, sourceClusterIds),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["people"] });
+      queryClient.invalidateQueries({ queryKey: ["photos"] });
+    },
+  });
+}
+
+
+export function useReclusterPeople() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload = {}) => reclusterPeople(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["people"] });
       queryClient.invalidateQueries({ queryKey: ["photos"] });
