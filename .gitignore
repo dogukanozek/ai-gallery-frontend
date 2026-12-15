@@ -14,9 +14,9 @@ dist/
 dist-ssr/
 
 # Environment
-.env.local
-.env.*.local
 .env
+.env.*
+!.env.example
 
 # Editor & OS
 .vscode/

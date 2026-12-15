@@ -3,20 +3,25 @@ import axios from "axios";
 /**
  * Resolve API base URL without coupling to a specific runtime (Vite or React Native).
  */
+export function resolveEnvValue(key, fallback) {
+  if (typeof import.meta !== "undefined" && import.meta.env?.[key] !== undefined) {
+    return import.meta.env[key];
+  }
+  return fallback;
+}
+
 export function resolveApiBaseUrl(explicitBaseUrl) {
   if (explicitBaseUrl) {
     return explicitBaseUrl;
   }
-  if (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE_URL) {
-    return import.meta.env.VITE_API_BASE_URL;
-  }
-  return "http://localhost:8000";
+  return resolveEnvValue("VITE_API_BASE_URL", "http://localhost:8000");
 }
 
 export function createApiClient(baseURL = resolveApiBaseUrl()) {
+  const timeout = Number(resolveEnvValue("VITE_API_TIMEOUT_MS", 15000));
   const client = axios.create({
     baseURL,
-    timeout: 15000,
+    timeout,
     headers: {
       Accept: "application/json",
     },

@@ -1,8 +1,15 @@
-import { apiClient } from "./client";
+import { apiClient, resolveEnvValue } from "./client";
 import { computeFileSha256 } from "./hash";
 
-const HASH_CHECK_BATCH_SIZE = 200;
-const DEFAULT_CONCURRENCY = 3;
+const HASH_CHECK_BATCH_SIZE = Number(
+  resolveEnvValue("VITE_HASH_CHECK_BATCH_SIZE", 200)
+);
+const DEFAULT_CONCURRENCY = Number(
+  resolveEnvValue("VITE_UPLOAD_CONCURRENCY", 3)
+);
+const UPLOAD_TIMEOUT_MS = Number(
+  resolveEnvValue("VITE_UPLOAD_TIMEOUT_MS", 120000)
+);
 
 /**
  * Check which SHA-256 hashes already exist on the server.
@@ -29,7 +36,7 @@ export async function uploadSinglePhoto(
 
   const response = await client.post("/api/gallery/upload/", formData, {
     signal,
-    timeout: 120000,
+    timeout: UPLOAD_TIMEOUT_MS,
     onUploadProgress,
   });
   return response.data;

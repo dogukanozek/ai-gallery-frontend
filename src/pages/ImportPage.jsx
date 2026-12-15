@@ -25,7 +25,6 @@ export function ImportPage() {
 
     try {
       await runImportQueue(items, {
-        concurrency: 3,
         signal: controller.signal,
         onProgress: (nextState) => setProgress(nextState),
       });
