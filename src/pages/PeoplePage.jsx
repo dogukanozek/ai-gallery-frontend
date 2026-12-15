@@ -126,63 +126,80 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
       )}
 
       {people.length > 0 && (
-        <div className="people-grid">
-          {people.map((person) => {
-            const isSelected = selectedIds.has(person.id);
-            const displayName = person.name || "Unknown Person";
-            return (
-              <div
-                key={person.id}
-                className={`person-card ${
-                  isSelected ? "person-card-selected" : ""
-                }`}
-              >
+        <>
+          <div className="people-grid">
+            {people.map((person) => {
+              const isSelected = selectedIds.has(person.id);
+              const displayName = person.name || "Unknown Person";
+              return (
                 <div
-                  className="person-avatar-wrap"
-                  onClick={() => toggleSelect(person.id)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") toggleSelect(person.id);
-                  }}
+                  key={person.id}
+                  className={`person-card ${
+                    isSelected ? "person-card-selected" : ""
+                  }`}
                 >
-                  {person.cover_face_url ? (
-                    <img
-                      src={resolveMediaUrl(person.cover_face_url)}
-                      alt={displayName}
-                      className="person-avatar"
-                    />
-                  ) : (
-                    <div className="person-avatar-placeholder">?</div>
-                  )}
-                  {isSelected && <span className="person-check">✓</span>}
-                </div>
-
-                <div className="person-name" title={displayName}>
-                  {displayName}
-                </div>
-                <div className="person-meta">{person.photo_count} photo(s)</div>
-
-                <div className="person-card-actions">
-                  <button
-                    type="button"
-                    className="secondary-btn person-mini-btn"
-                    onClick={() => onFilterPhotosByPeople([person])}
+                  <div
+                    className="person-avatar-wrap"
+                    onClick={() => toggleSelect(person.id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") toggleSelect(person.id);
+                    }}
                   >
-                    View Photos
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-btn person-mini-btn"
-                    onClick={() => handleOpenRename(person)}
-                  >
-                    Rename
-                  </button>
+                    {person.cover_face_url ? (
+                      <img
+                        src={resolveMediaUrl(person.cover_face_url)}
+                        alt={displayName}
+                        className="person-avatar"
+                      />
+                    ) : (
+                      <div className="person-avatar-placeholder">?</div>
+                    )}
+                    {isSelected && <span className="person-check">✓</span>}
+                  </div>
+
+                  <div className="person-name" title={displayName}>
+                    {displayName}
+                  </div>
+                  <div className="person-meta">{person.photo_count} photo(s)</div>
+
+                  <div className="person-card-actions">
+                    <button
+                      type="button"
+                      className="secondary-btn person-mini-btn"
+                      onClick={() => onFilterPhotosByPeople([person])}
+                    >
+                      View Photos
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-btn person-mini-btn"
+                      onClick={() => handleOpenRename(person)}
+                    >
+                      Rename
+                    </button>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+
+          {peopleQuery.hasNextPage && (
+            <div className="people-load-more">
+              <button
+                type="button"
+                className="secondary-btn"
+                disabled={peopleQuery.isFetchingNextPage}
+                onClick={() => peopleQuery.fetchNextPage()}
+              >
+                {peopleQuery.isFetchingNextPage
+                  ? "Loading more people..."
+                  : `Load More People (${people.length} loaded)`}
+              </button>
+            </div>
+          )}
+        </>
       )}
 
       {editingPerson && (

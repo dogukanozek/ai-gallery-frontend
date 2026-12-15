@@ -1369,3 +1369,9 @@ body,
   font-size: 12px;
   font-weight: 600;
 }
+
+.people-load-more {
+  margin-top: 24px;
+  display: flex;
+  justify-content: center;
+}
