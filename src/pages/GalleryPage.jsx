@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveMediaUrl } from "../api/photos";
 import { AddToAlbumModal } from "../components/AddToAlbumModal";
 import { Lightbox } from "../components/Lightbox";
 import { SelectionToolbar } from "../components/SelectionToolbar";
 import { VirtualPhotoGrid } from "../components/VirtualPhotoGrid";
 import {
+  useAIStatus,
   useBulkDeletePhotos,
   useBulkFavoritePhotos,
   useInfinitePhotos,
@@ -72,11 +74,28 @@ export function GalleryPage({
     ]
   );
 
+  const queryClient = useQueryClient();
   const photosQuery = useInfinitePhotos(filters);
+  const aiStatusQuery = useAIStatus();
   const toggleFavorite = useTogglePhotoFavorite();
   const bulkFavorite = useBulkFavoritePhotos();
   const bulkDelete = useBulkDeletePhotos();
   const reprocessPhotos = useReprocessPhotos();
+
+  const aiStats = aiStatusQuery.data;
+  const activeBackgroundCount =
+    (aiStats?.pending || 0) +
+    (aiStats?.processing || 0) +
+    (aiStats?.media_pending || 0);
+  const prevActiveCountRef = useRef(0);
+
+  useEffect(() => {
+    if (prevActiveCountRef.current > 0 && activeBackgroundCount === 0) {
+      queryClient.invalidateQueries({ queryKey: ["photos"] });
+      queryClient.invalidateQueries({ queryKey: ["people"] });
+    }
+    prevActiveCountRef.current = activeBackgroundCount;
+  }, [activeBackgroundCount, queryClient]);
 
   const photos = useMemo(
     () => photosQuery.data?.pages?.flatMap((page) => page.results || []) || [],
@@ -322,6 +341,12 @@ export function GalleryPage({
         >
           Clean Similar Frames
         </button>
+
+        {activeBackgroundCount > 0 && (
+          <span className="ai-live-badge" title="Processing asynchronously in background workers">
+            Processing {aiStats?.completed || 0}/{aiStats?.total || 0} ({activeBackgroundCount} queued)
+          </span>
+        )}
       </div>
 
       <SelectionToolbar

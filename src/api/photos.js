@@ -125,3 +125,9 @@ export async function fetchSimilarFrames(
   });
   return response.data;
 }
+
+
+export async function fetchAIStatus(client = apiClient) {
+  const response = await client.get("/api/gallery/ai-status/");
+  return response.data;
+}

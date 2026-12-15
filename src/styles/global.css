@@ -1359,3 +1359,13 @@ body,
   font-size: 11px;
   color: var(--text-secondary);
 }
+
+.ai-live-badge {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background-color: rgba(59, 130, 246, 0.16);
+  border: 1px solid var(--accent);
+  color: #93c5fd;
+  font-size: 12px;
+  font-weight: 600;
+}

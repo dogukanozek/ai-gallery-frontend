@@ -7,6 +7,7 @@ import {
 import {
   bulkDeletePhotos,
   bulkFavoritePhotos,
+  fetchAIStatus,
   fetchPhotos,
   fetchSimilarFrames,
   reprocessPhotos,
@@ -65,6 +66,7 @@ export function useReprocessPhotos() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["photos"] });
       queryClient.invalidateQueries({ queryKey: ["people"] });
+      queryClient.invalidateQueries({ queryKey: ["gallery", "ai-status"] });
     },
   });
 }
@@ -83,5 +85,20 @@ export function useSimilarFrames(threshold = 0.9) {
   return useQuery({
     queryKey: ["photos", "similar", threshold],
     queryFn: () => fetchSimilarFrames({ threshold }),
+  });
+}
+
+
+export function useAIStatus() {
+  return useQuery({
+    queryKey: ["gallery", "ai-status"],
+    queryFn: () => fetchAIStatus(),
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (!data) return false;
+      const active =
+        (data.pending || 0) + (data.processing || 0) + (data.media_pending || 0);
+      return active > 0 ? 2500 : false;
+    },
   });
 }
