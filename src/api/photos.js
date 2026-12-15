@@ -97,3 +97,24 @@ export async function reprocessPhotos(payload = {}, client = apiClient) {
   const response = await client.post("/api/gallery/photos/reprocess/", payload);
   return response.data;
 }
+
+
+export async function semanticSearchPhotos(
+  { query, limit = 40, minSimilarity = 0.12 },
+  client = apiClient
+) {
+  const response = await client.get("/api/gallery/photos/semantic-search/", {
+    params: { q: query, limit, min_similarity: minSimilarity },
+  });
+  return response.data;
+}
+
+export async function fetchSimilarFrames(
+  { threshold = 0.9 } = {},
+  client = apiClient
+) {
+  const response = await client.get("/api/gallery/photos/similar/", {
+    params: { threshold },
+  });
+  return response.data;
+}

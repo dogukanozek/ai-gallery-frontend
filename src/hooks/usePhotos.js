@@ -1,13 +1,16 @@
 import {
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import {
   bulkDeletePhotos,
   bulkFavoritePhotos,
   fetchPhotos,
+  fetchSimilarFrames,
   reprocessPhotos,
+  semanticSearchPhotos,
   togglePhotoFavorite,
 } from "../api/photos";
 
@@ -63,5 +66,22 @@ export function useReprocessPhotos() {
       queryClient.invalidateQueries({ queryKey: ["photos"] });
       queryClient.invalidateQueries({ queryKey: ["people"] });
     },
+  });
+}
+
+
+export function useSemanticSearch(query, enabled = true) {
+  const trimmed = (query || "").trim();
+  return useQuery({
+    queryKey: ["photos", "semantic", trimmed],
+    queryFn: () => semanticSearchPhotos({ query: trimmed }),
+    enabled: Boolean(enabled && trimmed.length >= 2),
+  });
+}
+
+export function useSimilarFrames(threshold = 0.9) {
+  return useQuery({
+    queryKey: ["photos", "similar", threshold],
+    queryFn: () => fetchSimilarFrames({ threshold }),
   });
 }

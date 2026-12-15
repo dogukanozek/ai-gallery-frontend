@@ -1,6 +1,8 @@
 export function TopBar({
   healthQuery,
   searchQuery,
+  searchMode,
+  onSearchModeChange,
   onSearchChange,
   onNavigateImport,
 }) {
@@ -26,11 +28,24 @@ export function TopBar({
           <span className="brand-dot" aria-hidden="true" />
           <span className="brand-title">AI Gallery</span>
         </div>
-        <div className="search-placeholder">
+        <div className="search-bar-group">
+          <select
+            className="select-input search-mode-select"
+            value={searchMode}
+            onChange={(e) => onSearchModeChange(e.target.value)}
+            aria-label="Search mode"
+          >
+            <option value="keyword">Keyword / OCR</option>
+            <option value="semantic">Semantic AI</option>
+          </select>
           <input
             type="search"
             className="search-input"
-            placeholder="Search filename, folder path, or OCR text..."
+            placeholder={
+              searchMode === "semantic"
+                ? 'Describe a scene (e.g. "night street", "beach sunset")...'
+                : "Search filename, folder path, or OCR text..."
+            }
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             aria-label="Search photos"

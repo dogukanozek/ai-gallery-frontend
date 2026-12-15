@@ -9,17 +9,21 @@ import {
   useBulkFavoritePhotos,
   useInfinitePhotos,
   useReprocessPhotos,
+  useSemanticSearch,
   useTogglePhotoFavorite,
 } from "../hooks/usePhotos";
 
 export function GalleryPage({
   searchQuery,
+  searchMode = "keyword",
+  onToggleSearchMode,
   activeAlbum,
   selectedPersons = [],
   onClearAlbum,
   onRemovePerson,
   onClearPersons,
   onGoPeople,
+  onGoSimilar,
   onGoImport,
 }) {
   const [favoriteOnly, setFavoriteOnly] = useState(false);
@@ -37,10 +41,13 @@ export function GalleryPage({
     [selectedPersons]
   );
 
+  const isSemanticActive =
+    searchMode === "semantic" && (searchQuery || "").trim().length >= 2;
+
   const filters = useMemo(
     () => ({
       favorite: favoriteOnly ? true : null,
-      search: searchQuery,
+      search: searchMode === "keyword" ? searchQuery : "",
       album: activeAlbum?.id || null,
       aiStatus: aiStatusFilter || null,
       hasText: hasTextOnly ? true : null,
@@ -50,6 +57,7 @@ export function GalleryPage({
     }),
     [
       favoriteOnly,
+      searchMode,
       searchQuery,
       activeAlbum?.id,
       aiStatusFilter,
@@ -61,15 +69,20 @@ export function GalleryPage({
   );
 
   const photosQuery = useInfinitePhotos(filters);
+  const semanticQuery = useSemanticSearch(searchQuery, isSemanticActive);
   const toggleFavorite = useTogglePhotoFavorite();
   const bulkFavorite = useBulkFavoritePhotos();
   const bulkDelete = useBulkDeletePhotos();
   const reprocessPhotos = useReprocessPhotos();
 
-  const photos = useMemo(
-    () => photosQuery.data?.pages?.flatMap((page) => page.results || []) || [],
-    [photosQuery.data]
-  );
+  const photos = useMemo(() => {
+    if (isSemanticActive) {
+      return semanticQuery.data?.results || [];
+    }
+    return photosQuery.data?.pages?.flatMap((page) => page.results || []) || [];
+  }, [isSemanticActive, semanticQuery.data, photosQuery.data]);
+
+  const activeQuery = isSemanticActive ? semanticQuery : photosQuery;
 
   useEffect(() => {
     setSelectedIds(new Set());
@@ -283,9 +296,23 @@ export function GalleryPage({
             Clear People
           </button>
         )}
-        <span className="ai-skeleton-pill" title="Available in Phase 7">
-          Semantic Search (Phase 7)
-        </span>
+        <button
+          type="button"
+          className={`secondary-btn ${
+            searchMode === "semantic" ? "btn-active" : ""
+          }`}
+          onClick={onToggleSearchMode}
+        >
+          {searchMode === "semantic" ? "Semantic AI: ON" : "Semantic AI"}
+        </button>
+
+        <button
+          type="button"
+          className="secondary-btn"
+          onClick={onGoSimilar}
+        >
+          Clean Similar Frames
+        </button>
       </div>
 
       <SelectionToolbar
@@ -299,17 +326,17 @@ export function GalleryPage({
         isBusy={isBusy}
       />
 
-      {photosQuery.isLoading && (
+      {activeQuery.isLoading && (
         <div className="empty-state-card">Loading photos...</div>
       )}
 
-      {photosQuery.isError && (
+      {activeQuery.isError && (
         <div className="empty-state-card text-error">
-          Failed to load photos: {photosQuery.error?.message || "Unknown error"}
+          Failed to load photos: {activeQuery.error?.message || "Unknown error"}
         </div>
       )}
 
-      {!photosQuery.isLoading && !photosQuery.isError && photos.length === 0 && (
+      {!activeQuery.isLoading && !activeQuery.isError && photos.length === 0 && (
         <div className="empty-state-card">
           <h2>No Photos Found</h2>
           <p>
@@ -336,9 +363,17 @@ export function GalleryPage({
           selectionMode={selectionMode}
           onToggleSelect={handleToggleSelect}
           onOpenPhoto={handleOpenPhoto}
-          hasNextPage={Boolean(photosQuery.hasNextPage)}
-          isFetchingNextPage={photosQuery.isFetchingNextPage}
-          onLoadMore={() => photosQuery.fetchNextPage()}
+          hasNextPage={
+            isSemanticActive ? false : Boolean(photosQuery.hasNextPage)
+          }
+          isFetchingNextPage={
+            isSemanticActive ? false : photosQuery.isFetchingNextPage
+          }
+          onLoadMore={() => {
+            if (!isSemanticActive) {
+              photosQuery.fetchNextPage();
+            }
+          }}
         />
       )}
 

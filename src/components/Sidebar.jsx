@@ -2,6 +2,7 @@ const NAV_ITEMS = [
   { id: "gallery", label: "Photos" },
   { id: "albums", label: "Albums" },
   { id: "people", label: "People" },
+  { id: "similar", label: "Similar Frames" },
   { id: "import", label: "Import from PC" },
 ];
 

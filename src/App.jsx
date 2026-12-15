@@ -6,10 +6,12 @@ import { AlbumsPage } from "./pages/AlbumsPage";
 import { GalleryPage } from "./pages/GalleryPage";
 import { ImportPage } from "./pages/ImportPage";
 import { PeoplePage } from "./pages/PeoplePage";
+import { SimilarFramesPage } from "./pages/SimilarFramesPage";
 
 export function App() {
   const [activePage, setActivePage] = useState("gallery");
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchMode, setSearchMode] = useState("keyword");
   const [activeAlbum, setActiveAlbum] = useState(null);
   const [selectedPersons, setSelectedPersons] = useState([]);
   const healthQuery = useHealth();
@@ -40,6 +42,8 @@ export function App() {
         return (
           <PeoplePage onFilterPhotosByPeople={handleFilterPhotosByPeople} />
         );
+      case "similar":
+        return <SimilarFramesPage />;
       case "import":
         return <ImportPage />;
       case "gallery":
@@ -47,6 +51,12 @@ export function App() {
         return (
           <GalleryPage
             searchQuery={searchQuery}
+            searchMode={searchMode}
+            onToggleSearchMode={() =>
+              setSearchMode((prev) =>
+                prev === "keyword" ? "semantic" : "keyword"
+              )
+            }
             activeAlbum={activeAlbum}
             selectedPersons={selectedPersons}
             onClearAlbum={() => setActiveAlbum(null)}
@@ -55,6 +65,7 @@ export function App() {
             }
             onClearPersons={() => setSelectedPersons([])}
             onGoPeople={() => setActivePage("people")}
+            onGoSimilar={() => setActivePage("similar")}
             onGoImport={() => setActivePage("import")}
           />
         );
@@ -66,6 +77,8 @@ export function App() {
       <TopBar
         healthQuery={healthQuery}
         searchQuery={searchQuery}
+        searchMode={searchMode}
+        onSearchModeChange={setSearchMode}
         onSearchChange={(val) => {
           setSearchQuery(val);
           if (activePage !== "gallery") {
