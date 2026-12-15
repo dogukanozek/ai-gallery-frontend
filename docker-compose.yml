@@ -1,0 +1,29 @@
+services:
+  frontend:
+    build:
+      context: .
+      target: dev
+    container_name: ai_gallery_frontend
+    env_file:
+      - .env
+    ports:
+      - "${VITE_DEV_PORT:-5173}:${VITE_DEV_PORT:-5173}"
+    volumes:
+      - .:/app
+      - /app/node_modules
+
+  frontend-prod:
+    build:
+      context: .
+      target: prod
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+        VITE_API_TIMEOUT_MS: ${VITE_API_TIMEOUT_MS:-15000}
+        VITE_UPLOAD_TIMEOUT_MS: ${VITE_UPLOAD_TIMEOUT_MS:-120000}
+        VITE_UPLOAD_CONCURRENCY: ${VITE_UPLOAD_CONCURRENCY:-3}
+        VITE_HASH_CHECK_BATCH_SIZE: ${VITE_HASH_CHECK_BATCH_SIZE:-200}
+    container_name: ai_gallery_frontend_prod
+    profiles:
+      - prod
+    ports:
+      - "${FRONTEND_PROD_PORT:-3000}:80"
