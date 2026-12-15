@@ -24,9 +24,11 @@ export function Lightbox({
 }) {
   const [isZoomed, setIsZoomed] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
+  const [copiedOcr, setCopiedOcr] = useState(false);
 
   useEffect(() => {
     setIsZoomed(false);
+    setCopiedOcr(false);
   }, [photo?.id]);
 
   useEffect(() => {
@@ -200,6 +202,26 @@ export function Lightbox({
                 </div>
               )}
             </dl>
+
+            {photo.has_text && photo.ocr_text && (
+              <div className="ocr-section">
+                <div className="ocr-section-header">
+                  <h4>Extracted Text (OCR)</h4>
+                  <button
+                    type="button"
+                    className="secondary-btn ocr-copy-btn"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(photo.ocr_text);
+                      setCopiedOcr(true);
+                      setTimeout(() => setCopiedOcr(false), 2000);
+                    }}
+                  >
+                    {copiedOcr ? "Copied!" : "Copy Text"}
+                  </button>
+                </div>
+                <pre className="ocr-text-box">{photo.ocr_text}</pre>
+              </div>
+            )}
           </aside>
         )}
       </div>

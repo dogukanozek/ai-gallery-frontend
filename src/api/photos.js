@@ -31,6 +31,8 @@ export function buildPhotoQueryParams({
   search = "",
   album = null,
   aiStatus = null,
+  hasText = null,
+  ocrQuery = "",
   sort = "newest",
   pageSize = 60,
 } = {}) {
@@ -41,6 +43,9 @@ export function buildPhotoQueryParams({
   if (search && search.trim()) params.search = search.trim();
   if (album) params.album = album;
   if (aiStatus) params.ai_status = aiStatus;
+  if (hasText === true) params.has_text = "true";
+  if (hasText === false) params.has_text = "false";
+  if (ocrQuery && ocrQuery.trim()) params.ocr_query = ocrQuery.trim();
   return params;
 }
 

@@ -30,7 +30,7 @@ export function TopBar({
           <input
             type="search"
             className="search-input"
-            placeholder="Search by filename or folder path..."
+            placeholder="Search filename, folder path, or OCR text..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             aria-label="Search photos"

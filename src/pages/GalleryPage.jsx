@@ -18,6 +18,8 @@ export function GalleryPage({
   onGoImport,
 }) {
   const [favoriteOnly, setFavoriteOnly] = useState(false);
+  const [hasTextOnly, setHasTextOnly] = useState(false);
+  const [ocrQuery, setOcrQuery] = useState("");
   const [aiStatusFilter, setAiStatusFilter] = useState("");
   const [sortOrder, setSortOrder] = useState("newest");
   const [selectionMode, setSelectionMode] = useState(false);
@@ -31,9 +33,19 @@ export function GalleryPage({
       search: searchQuery,
       album: activeAlbum?.id || null,
       aiStatus: aiStatusFilter || null,
+      hasText: hasTextOnly ? true : null,
+      ocrQuery,
       sort: sortOrder,
     }),
-    [favoriteOnly, searchQuery, activeAlbum?.id, aiStatusFilter, sortOrder]
+    [
+      favoriteOnly,
+      searchQuery,
+      activeAlbum?.id,
+      aiStatusFilter,
+      hasTextOnly,
+      ocrQuery,
+      sortOrder,
+    ]
   );
 
   const photosQuery = useInfinitePhotos(filters);
@@ -182,9 +194,23 @@ export function GalleryPage({
           {reprocessPhotos.isPending ? "Queueing..." : "Reprocess Pending/Failed"}
         </button>
 
-        <span className="ai-skeleton-pill" title="Available in Phase 5">
-          Has Text (Phase 5)
-        </span>
+        <button
+          type="button"
+          className={`secondary-btn ${hasTextOnly ? "btn-active" : ""}`}
+          onClick={() => setHasTextOnly((prev) => !prev)}
+        >
+          {hasTextOnly ? "T Has Text Only" : "Has Text"}
+        </button>
+
+        <input
+          type="search"
+          className="text-input ocr-search-input"
+          placeholder="Search inside OCR text..."
+          value={ocrQuery}
+          onChange={(e) => setOcrQuery(e.target.value)}
+          aria-label="Search OCR text"
+        />
+
         <span className="ai-skeleton-pill" title="Available in Phase 6">
           People (Phase 6)
         </span>

@@ -203,6 +203,15 @@ export function VirtualPhotoGrid({
                         aria-label={`AI status: ${photo.ai_status}`}
                       />
                     )}
+                    {photo.has_text && (
+                      <span
+                        className="tile-text-badge"
+                        title="Contains detected text (OCR)"
+                        aria-label="Contains text"
+                      >
+                        T
+                      </span>
+                    )}
                     {photo.is_favorite && (
                       <span
                         className="tile-favorite-badge"
