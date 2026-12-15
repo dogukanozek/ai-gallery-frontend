@@ -61,6 +61,7 @@ export function useReprocessPhotos() {
     mutationFn: (payload = {}) => reprocessPhotos(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["photos"] });
+      queryClient.invalidateQueries({ queryKey: ["people"] });
     },
   });
 }

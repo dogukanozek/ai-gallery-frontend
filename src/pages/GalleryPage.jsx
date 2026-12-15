@@ -208,6 +208,24 @@ export function GalleryPage({
 
         <button
           type="button"
+          className="secondary-btn"
+          disabled={reprocessPhotos.isPending}
+          onClick={() => {
+            if (
+              window.confirm(
+                "Re-run AI analysis (OCR, faces, embeddings) for all photos in the library?"
+              )
+            ) {
+              reprocessPhotos.mutate({ all: true });
+            }
+          }}
+          title="Re-queue all photos in the library for AI processing"
+        >
+          Reprocess All
+        </button>
+
+        <button
+          type="button"
           className={`secondary-btn ${hasTextOnly ? "btn-active" : ""}`}
           onClick={() => setHasTextOnly((prev) => !prev)}
         >
