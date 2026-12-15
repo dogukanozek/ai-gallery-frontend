@@ -33,6 +33,7 @@ export function buildPhotoQueryParams({
   aiStatus = null,
   hasText = null,
   ocrQuery = "",
+  persons = [],
   sort = "newest",
   pageSize = 60,
 } = {}) {
@@ -46,6 +47,9 @@ export function buildPhotoQueryParams({
   if (hasText === true) params.has_text = "true";
   if (hasText === false) params.has_text = "false";
   if (ocrQuery && ocrQuery.trim()) params.ocr_query = ocrQuery.trim();
+  if (Array.isArray(persons) && persons.length > 0) {
+    params.persons = persons.join(",");
+  }
   return params;
 }
 

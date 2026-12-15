@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { resolveMediaUrl } from "../api/photos";
 import { AddToAlbumModal } from "../components/AddToAlbumModal";
 import { Lightbox } from "../components/Lightbox";
 import { SelectionToolbar } from "../components/SelectionToolbar";
@@ -14,7 +15,11 @@ import {
 export function GalleryPage({
   searchQuery,
   activeAlbum,
+  selectedPersons = [],
   onClearAlbum,
+  onRemovePerson,
+  onClearPersons,
+  onGoPeople,
   onGoImport,
 }) {
   const [favoriteOnly, setFavoriteOnly] = useState(false);
@@ -27,6 +32,11 @@ export function GalleryPage({
   const [activePhotoIndex, setActivePhotoIndex] = useState(null);
   const [showAlbumModal, setShowAlbumModal] = useState(false);
 
+  const selectedPersonIds = useMemo(
+    () => selectedPersons.map((p) => p.id),
+    [selectedPersons]
+  );
+
   const filters = useMemo(
     () => ({
       favorite: favoriteOnly ? true : null,
@@ -35,6 +45,7 @@ export function GalleryPage({
       aiStatus: aiStatusFilter || null,
       hasText: hasTextOnly ? true : null,
       ocrQuery,
+      persons: selectedPersonIds,
       sort: sortOrder,
     }),
     [
@@ -44,6 +55,7 @@ export function GalleryPage({
       aiStatusFilter,
       hasTextOnly,
       ocrQuery,
+      selectedPersonIds,
       sortOrder,
     ]
   );
@@ -211,9 +223,48 @@ export function GalleryPage({
           aria-label="Search OCR text"
         />
 
-        <span className="ai-skeleton-pill" title="Available in Phase 6">
-          People (Phase 6)
-        </span>
+        <button
+          type="button"
+          className={`secondary-btn ${
+            selectedPersons.length > 0 ? "btn-active" : ""
+          }`}
+          onClick={onGoPeople}
+        >
+          {selectedPersons.length > 0
+            ? `People Together (${selectedPersons.length})`
+            : "Filter by People"}
+        </button>
+
+        {selectedPersons.map((person) => (
+          <span key={person.id} className="person-filter-chip">
+            {person.cover_face_url && (
+              <img
+                src={resolveMediaUrl(person.cover_face_url)}
+                alt={person.name || "Person"}
+                className="person-chip-avatar"
+              />
+            )}
+            <span>{person.name || "Unknown"}</span>
+            <button
+              type="button"
+              className="person-chip-remove"
+              aria-label={`Remove ${person.name || "person"} filter`}
+              onClick={() => onRemovePerson(person.id)}
+            >
+              ×
+            </button>
+          </span>
+        ))}
+
+        {selectedPersons.length > 0 && (
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={onClearPersons}
+          >
+            Clear People
+          </button>
+        )}
         <span className="ai-skeleton-pill" title="Available in Phase 7">
           Semantic Search (Phase 7)
         </span>

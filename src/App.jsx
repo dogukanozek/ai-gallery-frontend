@@ -11,6 +11,7 @@ export function App() {
   const [activePage, setActivePage] = useState("gallery");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeAlbum, setActiveAlbum] = useState(null);
+  const [selectedPersons, setSelectedPersons] = useState([]);
   const healthQuery = useHealth();
 
   const handleSelectPage = (pageId) => {
@@ -25,12 +26,20 @@ export function App() {
     setActivePage("gallery");
   };
 
+  const handleFilterPhotosByPeople = (persons) => {
+    setSelectedPersons(persons);
+    setActiveAlbum(null);
+    setActivePage("gallery");
+  };
+
   const renderPage = () => {
     switch (activePage) {
       case "albums":
         return <AlbumsPage onOpenAlbum={handleOpenAlbum} />;
       case "people":
-        return <PeoplePage />;
+        return (
+          <PeoplePage onFilterPhotosByPeople={handleFilterPhotosByPeople} />
+        );
       case "import":
         return <ImportPage />;
       case "gallery":
@@ -39,7 +48,13 @@ export function App() {
           <GalleryPage
             searchQuery={searchQuery}
             activeAlbum={activeAlbum}
+            selectedPersons={selectedPersons}
             onClearAlbum={() => setActiveAlbum(null)}
+            onRemovePerson={(personId) =>
+              setSelectedPersons((prev) => prev.filter((p) => p.id !== personId))
+            }
+            onClearPersons={() => setSelectedPersons([])}
+            onGoPeople={() => setActivePage("people")}
             onGoImport={() => setActivePage("import")}
           />
         );
