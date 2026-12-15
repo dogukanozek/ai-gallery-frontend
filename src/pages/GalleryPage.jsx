@@ -28,6 +28,7 @@ export function GalleryPage({
 }) {
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [hasTextOnly, setHasTextOnly] = useState(false);
+  const [hasFacesOnly, setHasFacesOnly] = useState(false);
   const [ocrQuery, setOcrQuery] = useState("");
   const [aiStatusFilter, setAiStatusFilter] = useState("");
   const [sortOrder, setSortOrder] = useState("newest");
@@ -51,6 +52,7 @@ export function GalleryPage({
       album: activeAlbum?.id || null,
       aiStatus: aiStatusFilter || null,
       hasText: hasTextOnly ? true : null,
+      hasFaces: hasFacesOnly ? true : null,
       ocrQuery,
       persons: selectedPersonIds,
       sort: sortOrder,
@@ -62,6 +64,7 @@ export function GalleryPage({
       activeAlbum?.id,
       aiStatusFilter,
       hasTextOnly,
+      hasFacesOnly,
       ocrQuery,
       selectedPersonIds,
       sortOrder,
@@ -243,6 +246,14 @@ export function GalleryPage({
           onClick={() => setHasTextOnly((prev) => !prev)}
         >
           {hasTextOnly ? "T Has Text Only" : "Has Text"}
+        </button>
+
+        <button
+          type="button"
+          className={`secondary-btn ${hasFacesOnly ? "btn-active" : ""}`}
+          onClick={() => setHasFacesOnly((prev) => !prev)}
+        >
+          {hasFacesOnly ? "☺ Has Faces Only" : "Has Faces"}
         </button>
 
         <input

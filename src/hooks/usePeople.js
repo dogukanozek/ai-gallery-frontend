@@ -20,6 +20,7 @@ export function useRenamePerson() {
     mutationFn: ({ clusterId, name }) => renamePerson(clusterId, name),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["people"] });
+      queryClient.invalidateQueries({ queryKey: ["photos"] });
     },
   });
 }

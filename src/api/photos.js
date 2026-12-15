@@ -32,6 +32,7 @@ export function buildPhotoQueryParams({
   album = null,
   aiStatus = null,
   hasText = null,
+  hasFaces = null,
   ocrQuery = "",
   persons = [],
   sort = "newest",
@@ -46,6 +47,8 @@ export function buildPhotoQueryParams({
   if (aiStatus) params.ai_status = aiStatus;
   if (hasText === true) params.has_text = "true";
   if (hasText === false) params.has_text = "false";
+  if (hasFaces === true) params.has_faces = "true";
+  if (hasFaces === false) params.has_faces = "false";
   if (ocrQuery && ocrQuery.trim()) params.ocr_query = ocrQuery.trim();
   if (Array.isArray(persons) && persons.length > 0) {
     params.persons = persons.join(",");
