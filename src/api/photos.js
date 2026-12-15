@@ -30,6 +30,7 @@ export function buildPhotoQueryParams({
   favorite = null,
   search = "",
   album = null,
+  aiStatus = null,
   sort = "newest",
   pageSize = 60,
 } = {}) {
@@ -39,6 +40,7 @@ export function buildPhotoQueryParams({
   if (favorite === false) params.favorite = "false";
   if (search && search.trim()) params.search = search.trim();
   if (album) params.album = album;
+  if (aiStatus) params.ai_status = aiStatus;
   return params;
 }
 
@@ -78,5 +80,11 @@ export async function bulkDeletePhotos(photoIds, client = apiClient) {
   const response = await client.post("/api/gallery/photos/bulk-delete/", {
     photo_ids: photoIds,
   });
+  return response.data;
+}
+
+
+export async function reprocessPhotos(payload = {}, client = apiClient) {
+  const response = await client.post("/api/gallery/photos/reprocess/", payload);
   return response.data;
 }

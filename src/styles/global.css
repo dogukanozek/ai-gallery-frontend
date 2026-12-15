@@ -1002,3 +1002,57 @@ body,
   font-size: 13px;
   color: var(--text-secondary);
 }
+
+/* Phase 4: AI Status Indicators & Filter Bar Skeleton */
+.ai-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+}
+
+.ai-filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ai-skeleton-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
+  opacity: 0.65;
+  user-select: none;
+}
+
+.tile-ai-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(15, 17, 21, 0.85);
+  pointer-events: none;
+}
+
+.tile-ai-pending {
+  background-color: var(--status-loading);
+}
+
+.tile-ai-processing {
+  background-color: var(--accent);
+}
+
+.tile-ai-failed {
+  background-color: var(--status-error);
+}

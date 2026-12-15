@@ -7,6 +7,7 @@ import {
   useBulkDeletePhotos,
   useBulkFavoritePhotos,
   useInfinitePhotos,
+  useReprocessPhotos,
   useTogglePhotoFavorite,
 } from "../hooks/usePhotos";
 
@@ -17,6 +18,7 @@ export function GalleryPage({
   onGoImport,
 }) {
   const [favoriteOnly, setFavoriteOnly] = useState(false);
+  const [aiStatusFilter, setAiStatusFilter] = useState("");
   const [sortOrder, setSortOrder] = useState("newest");
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -28,15 +30,17 @@ export function GalleryPage({
       favorite: favoriteOnly ? true : null,
       search: searchQuery,
       album: activeAlbum?.id || null,
+      aiStatus: aiStatusFilter || null,
       sort: sortOrder,
     }),
-    [favoriteOnly, searchQuery, activeAlbum?.id, sortOrder]
+    [favoriteOnly, searchQuery, activeAlbum?.id, aiStatusFilter, sortOrder]
   );
 
   const photosQuery = useInfinitePhotos(filters);
   const toggleFavorite = useTogglePhotoFavorite();
   const bulkFavorite = useBulkFavoritePhotos();
   const bulkDelete = useBulkDeletePhotos();
+  const reprocessPhotos = useReprocessPhotos();
 
   const photos = useMemo(
     () => photosQuery.data?.pages?.flatMap((page) => page.results || []) || [],
@@ -151,6 +155,42 @@ export function GalleryPage({
             {selectionMode ? "Done Selecting" : "Select"}
           </button>
         </div>
+      </div>
+
+      <div className="ai-filter-bar" aria-label="AI filters">
+        <span className="ai-filter-label">AI Pipeline:</span>
+        <select
+          className="select-input"
+          value={aiStatusFilter}
+          onChange={(e) => setAiStatusFilter(e.target.value)}
+          aria-label="Filter by AI status"
+        >
+          <option value="">All AI Statuses</option>
+          <option value="COMPLETED">AI Completed</option>
+          <option value="PROCESSING">AI Processing</option>
+          <option value="PENDING">AI Pending</option>
+          <option value="FAILED">AI Failed</option>
+        </select>
+
+        <button
+          type="button"
+          className="secondary-btn"
+          disabled={reprocessPhotos.isPending}
+          onClick={() => reprocessPhotos.mutate({})}
+          title="Re-queue pending or failed photos for AI processing"
+        >
+          {reprocessPhotos.isPending ? "Queueing..." : "Reprocess Pending/Failed"}
+        </button>
+
+        <span className="ai-skeleton-pill" title="Available in Phase 5">
+          Has Text (Phase 5)
+        </span>
+        <span className="ai-skeleton-pill" title="Available in Phase 6">
+          People (Phase 6)
+        </span>
+        <span className="ai-skeleton-pill" title="Available in Phase 7">
+          Semantic Search (Phase 7)
+        </span>
       </div>
 
       <SelectionToolbar

@@ -192,6 +192,17 @@ export function VirtualPhotoGrid({
                     >
                       {isSelected ? "✓" : ""}
                     </button>
+                    {photo.ai_status && photo.ai_status !== "COMPLETED" && (
+                      <span
+                        className={`tile-ai-dot tile-ai-${photo.ai_status.toLowerCase()}`}
+                        title={
+                          photo.ai_error
+                            ? `AI ${photo.ai_status}: ${photo.ai_error}`
+                            : `AI: ${photo.ai_status}`
+                        }
+                        aria-label={`AI status: ${photo.ai_status}`}
+                      />
+                    )}
                     {photo.is_favorite && (
                       <span
                         className="tile-favorite-badge"

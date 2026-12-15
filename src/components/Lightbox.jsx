@@ -159,6 +159,16 @@ export function Lightbox({
                     : "—"}
                 </dd>
               </div>
+              <div className="exif-row">
+                <dt>AI Status</dt>
+                <dd>{photo.ai_status || "PENDING"}</dd>
+              </div>
+              {photo.ai_error && (
+                <div className="exif-row">
+                  <dt>AI Error</dt>
+                  <dd className="text-error">{photo.ai_error}</dd>
+                </div>
+              )}
               {exif.Make && (
                 <div className="exif-row">
                   <dt>Camera Make</dt>

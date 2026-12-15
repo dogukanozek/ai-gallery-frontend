@@ -7,6 +7,7 @@ import {
   bulkDeletePhotos,
   bulkFavoritePhotos,
   fetchPhotos,
+  reprocessPhotos,
   togglePhotoFavorite,
 } from "../api/photos";
 
@@ -49,6 +50,17 @@ export function useBulkDeletePhotos() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["photos"] });
       queryClient.invalidateQueries({ queryKey: ["albums"] });
+    },
+  });
+}
+
+
+export function useReprocessPhotos() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload = {}) => reprocessPhotos(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["photos"] });
     },
   });
 }
