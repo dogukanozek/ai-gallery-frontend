@@ -1,0 +1,82 @@
+import { apiClient, resolveApiBaseUrl } from "./client";
+
+/**
+ * Extract the opaque cursor token from a DRF cursor-paginated `next` URL.
+ */
+export function extractCursorFromUrl(nextUrl) {
+  if (!nextUrl) return null;
+  try {
+    const parsed = new URL(nextUrl, "http://placeholder.local");
+    return parsed.searchParams.get("cursor");
+  } catch {
+    return null;
+  }
+}
+
+export function resolveMediaUrl(relativePath, baseUrl = resolveApiBaseUrl()) {
+  if (!relativePath) return "";
+  if (relativePath.startsWith("http://") || relativePath.startsWith("https://")) {
+    return relativePath;
+  }
+  const normalizedBase = baseUrl.replace(/\/+$/, "");
+  const normalizedPath = relativePath.startsWith("/")
+    ? relativePath
+    : `/${relativePath}`;
+  return `${normalizedBase}${normalizedPath}`;
+}
+
+export function buildPhotoQueryParams({
+  cursor = null,
+  favorite = null,
+  search = "",
+  album = null,
+  sort = "newest",
+  pageSize = 60,
+} = {}) {
+  const params = { page_size: pageSize, sort };
+  if (cursor) params.cursor = cursor;
+  if (favorite === true) params.favorite = "true";
+  if (favorite === false) params.favorite = "false";
+  if (search && search.trim()) params.search = search.trim();
+  if (album) params.album = album;
+  return params;
+}
+
+export async function fetchPhotos(filters = {}, client = apiClient) {
+  const params = buildPhotoQueryParams(filters);
+  const response = await client.get("/api/gallery/photos/", { params });
+  return {
+    ...response.data,
+    nextCursor: extractCursorFromUrl(response.data?.next),
+  };
+}
+
+export async function togglePhotoFavorite(
+  photoId,
+  isFavorite,
+  client = apiClient
+) {
+  const response = await client.patch(`/api/gallery/photos/${photoId}/`, {
+    is_favorite: isFavorite,
+  });
+  return response.data;
+}
+
+export async function bulkFavoritePhotos(
+  photoIds,
+  isFavorite,
+  client = apiClient
+) {
+  const response = await client.post("/api/gallery/photos/bulk-favorite/", {
+    photo_ids: photoIds,
+    is_favorite: isFavorite,
+  });
+  return response.data;
+}
+
+export async function bulkDeletePhotos(photoIds, client = apiClient) {
+  const response = await client.post("/api/gallery/photos/bulk-delete/", {
+    photo_ids: photoIds,
+  });
+  return response.data;
+}

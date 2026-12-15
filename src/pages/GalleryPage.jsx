@@ -1,44 +1,240 @@
-export function GalleryPage({ healthQuery, onGoImport }) {
-  const { data, isLoading, isError, error, refetch } = healthQuery;
+import { useEffect, useMemo, useState } from "react";
+import { AddToAlbumModal } from "../components/AddToAlbumModal";
+import { Lightbox } from "../components/Lightbox";
+import { SelectionToolbar } from "../components/SelectionToolbar";
+import { VirtualPhotoGrid } from "../components/VirtualPhotoGrid";
+import {
+  useBulkDeletePhotos,
+  useBulkFavoritePhotos,
+  useInfinitePhotos,
+  useTogglePhotoFavorite,
+} from "../hooks/usePhotos";
+
+export function GalleryPage({
+  searchQuery,
+  activeAlbum,
+  onClearAlbum,
+  onGoImport,
+}) {
+  const [favoriteOnly, setFavoriteOnly] = useState(false);
+  const [sortOrder, setSortOrder] = useState("newest");
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [activePhotoIndex, setActivePhotoIndex] = useState(null);
+  const [showAlbumModal, setShowAlbumModal] = useState(false);
+
+  const filters = useMemo(
+    () => ({
+      favorite: favoriteOnly ? true : null,
+      search: searchQuery,
+      album: activeAlbum?.id || null,
+      sort: sortOrder,
+    }),
+    [favoriteOnly, searchQuery, activeAlbum?.id, sortOrder]
+  );
+
+  const photosQuery = useInfinitePhotos(filters);
+  const toggleFavorite = useTogglePhotoFavorite();
+  const bulkFavorite = useBulkFavoritePhotos();
+  const bulkDelete = useBulkDeletePhotos();
+
+  const photos = useMemo(
+    () => photosQuery.data?.pages?.flatMap((page) => page.results || []) || [],
+    [photosQuery.data]
+  );
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+    setSelectionMode(false);
+    setActivePhotoIndex(null);
+  }, [activeAlbum?.id]);
+
+  const handleToggleSelect = (photoId) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(photoId)) {
+        next.delete(photoId);
+      } else {
+        next.add(photoId);
+      }
+      if (next.size > 0) setSelectionMode(true);
+      return next;
+    });
+  };
+
+  const handleSelectAll = () => {
+    setSelectedIds(new Set(photos.map((p) => p.id)));
+    setSelectionMode(true);
+  };
+
+  const handleClearSelection = () => {
+    setSelectedIds(new Set());
+    setSelectionMode(false);
+  };
+
+  const handleBulkFavorite = async (isFavorite) => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    await bulkFavorite.mutateAsync({ photoIds: ids, isFavorite });
+  };
+
+  const handleBulkDelete = async () => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    if (!window.confirm(`Delete ${ids.length} selected photo(s) permanently?`)) {
+      return;
+    }
+    await bulkDelete.mutateAsync(ids);
+    handleClearSelection();
+  };
+
+  const handleOpenPhoto = (photo) => {
+    const index = photos.findIndex((p) => p.id === photo.id);
+    if (index !== -1) {
+      setActivePhotoIndex(index);
+    }
+  };
+
+  const activePhoto =
+    activePhotoIndex !== null ? photos[activePhotoIndex] || null : null;
+
+  const isBusy = bulkFavorite.isPending || bulkDelete.isPending;
 
   return (
-    <section className="page-container">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Photos</h1>
-          <p className="page-subtitle">
-            Single-user local workspace — Phase 1 skeleton ready.
+    <section className="gallery-page">
+      <div className="gallery-header">
+        <div className="gallery-title-group">
+          <h1 className="page-title">
+            {activeAlbum ? activeAlbum.title : "Photos"}
+          </h1>
+          {activeAlbum && (
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={onClearAlbum}
+            >
+              ← All Photos
+            </button>
+          )}
+        </div>
+
+        <div className="gallery-controls">
+          <button
+            type="button"
+            className={`secondary-btn ${favoriteOnly ? "btn-active" : ""}`}
+            onClick={() => setFavoriteOnly((prev) => !prev)}
+          >
+            {favoriteOnly ? "★ Favorites" : "☆ Favorites"}
+          </button>
+
+          <select
+            className="select-input"
+            value={sortOrder}
+            onChange={(e) => setSortOrder(e.target.value)}
+            aria-label="Sort order"
+          >
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+          </select>
+
+          <button
+            type="button"
+            className={`secondary-btn ${selectionMode ? "btn-active" : ""}`}
+            onClick={() => {
+              if (selectionMode) {
+                handleClearSelection();
+              } else {
+                setSelectionMode(true);
+              }
+            }}
+          >
+            {selectionMode ? "Done Selecting" : "Select"}
+          </button>
+        </div>
+      </div>
+
+      <SelectionToolbar
+        selectedCount={selectedIds.size}
+        onSelectAll={handleSelectAll}
+        onClear={handleClearSelection}
+        onFavorite={() => handleBulkFavorite(true)}
+        onUnfavorite={() => handleBulkFavorite(false)}
+        onAddToAlbum={() => setShowAlbumModal(true)}
+        onDelete={handleBulkDelete}
+        isBusy={isBusy}
+      />
+
+      {photosQuery.isLoading && (
+        <div className="empty-state-card">Loading photos...</div>
+      )}
+
+      {photosQuery.isError && (
+        <div className="empty-state-card text-error">
+          Failed to load photos: {photosQuery.error?.message || "Unknown error"}
+        </div>
+      )}
+
+      {!photosQuery.isLoading && !photosQuery.isError && photos.length === 0 && (
+        <div className="empty-state-card">
+          <h2>No Photos Found</h2>
+          <p>
+            {searchQuery || favoriteOnly || activeAlbum
+              ? "Try clearing your active search or filters."
+              : "Import photos or folders from your computer to get started."}
           </p>
-        </div>
-        <button type="button" className="secondary-btn" onClick={() => refetch()}>
-          Refresh Health
-        </button>
-      </div>
-
-      <div className="empty-state-card">
-        <h2>Gallery Shell Connected</h2>
-        <p>
-          The frontend shell and Django REST API are wired up without login or
-          session cookies. Photo upload and EXIF/WebP processing arrive in Phase 2,
-          and the virtualized timeline grid arrives in Phase 3.
-        </p>
-
-        <div className="health-summary">
-          {isLoading && <p>Checking backend health at /api/health/...</p>}
-          {isError && (
-            <p className="text-error">
-              Could not reach backend: {error?.message || "Unknown error"}
-            </p>
-          )}
-          {data && (
-            <pre className="health-json">{JSON.stringify(data, null, 2)}</pre>
+          {!activeAlbum && !searchQuery && !favoriteOnly && (
+            <button
+              type="button"
+              className="primary-btn"
+              onClick={onGoImport}
+            >
+              Import from PC
+            </button>
           )}
         </div>
+      )}
 
-        <button type="button" className="primary-btn" onClick={onGoImport}>
-          Open Import Workspace
-        </button>
-      </div>
+      {photos.length > 0 && (
+        <VirtualPhotoGrid
+          photos={photos}
+          selectedIds={selectedIds}
+          selectionMode={selectionMode}
+          onToggleSelect={handleToggleSelect}
+          onOpenPhoto={handleOpenPhoto}
+          hasNextPage={Boolean(photosQuery.hasNextPage)}
+          isFetchingNextPage={photosQuery.isFetchingNextPage}
+          onLoadMore={() => photosQuery.fetchNextPage()}
+        />
+      )}
+
+      {activePhoto && (
+        <Lightbox
+          photo={activePhoto}
+          hasPrev={activePhotoIndex > 0}
+          hasNext={activePhotoIndex < photos.length - 1}
+          onPrev={() => setActivePhotoIndex((i) => Math.max(0, i - 1))}
+          onNext={() =>
+            setActivePhotoIndex((i) => Math.min(photos.length - 1, i + 1))
+          }
+          onClose={() => setActivePhotoIndex(null)}
+          onToggleFavorite={(photo) =>
+            toggleFavorite.mutate({
+              photoId: photo.id,
+              isFavorite: !photo.is_favorite,
+            })
+          }
+        />
+      )}
+
+      {showAlbumModal && (
+        <AddToAlbumModal
+          photoIds={Array.from(selectedIds)}
+          onClose={() => {
+            setShowAlbumModal(false);
+            handleClearSelection();
+          }}
+        />
+      )}
     </section>
   );
 }

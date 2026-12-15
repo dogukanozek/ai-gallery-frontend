@@ -9,12 +9,26 @@ import { PeoplePage } from "./pages/PeoplePage";
 
 export function App() {
   const [activePage, setActivePage] = useState("gallery");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeAlbum, setActiveAlbum] = useState(null);
   const healthQuery = useHealth();
+
+  const handleSelectPage = (pageId) => {
+    if (pageId === "gallery") {
+      setActiveAlbum(null);
+    }
+    setActivePage(pageId);
+  };
+
+  const handleOpenAlbum = (album) => {
+    setActiveAlbum(album);
+    setActivePage("gallery");
+  };
 
   const renderPage = () => {
     switch (activePage) {
       case "albums":
-        return <AlbumsPage />;
+        return <AlbumsPage onOpenAlbum={handleOpenAlbum} />;
       case "people":
         return <PeoplePage />;
       case "import":
@@ -23,7 +37,9 @@ export function App() {
       default:
         return (
           <GalleryPage
-            healthQuery={healthQuery}
+            searchQuery={searchQuery}
+            activeAlbum={activeAlbum}
+            onClearAlbum={() => setActiveAlbum(null)}
             onGoImport={() => setActivePage("import")}
           />
         );
@@ -34,12 +50,19 @@ export function App() {
     <div className="app-shell">
       <TopBar
         healthQuery={healthQuery}
+        searchQuery={searchQuery}
+        onSearchChange={(val) => {
+          setSearchQuery(val);
+          if (activePage !== "gallery") {
+            setActivePage("gallery");
+          }
+        }}
         onNavigateImport={() => setActivePage("import")}
       />
       <div className="app-body">
         <Sidebar
           activePage={activePage}
-          onSelectPage={setActivePage}
+          onSelectPage={handleSelectPage}
           healthData={healthQuery.data}
         />
         <main className="main-content">{renderPage()}</main>

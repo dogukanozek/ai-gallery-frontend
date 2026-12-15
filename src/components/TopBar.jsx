@@ -1,4 +1,9 @@
-export function TopBar({ healthQuery, onNavigateImport }) {
+export function TopBar({
+  healthQuery,
+  searchQuery,
+  onSearchChange,
+  onNavigateImport,
+}) {
   const { data, isLoading, isError } = healthQuery;
 
   let badgeClass = "status-badge status-loading";
@@ -25,8 +30,9 @@ export function TopBar({ healthQuery, onNavigateImport }) {
           <input
             type="search"
             className="search-input"
-            placeholder="Search photos, text, or scenes (coming in Phases 3–7)..."
-            disabled
+            placeholder="Search by filename or folder path..."
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
             aria-label="Search photos"
           />
         </div>
