@@ -9,7 +9,6 @@ import {
   useBulkFavoritePhotos,
   useInfinitePhotos,
   useReprocessPhotos,
-  useSemanticSearch,
   useTogglePhotoFavorite,
 } from "../hooks/usePhotos";
 
@@ -49,6 +48,7 @@ export function GalleryPage({
     () => ({
       favorite: favoriteOnly ? true : null,
       search: searchMode === "keyword" ? searchQuery : "",
+      semanticQuery: isSemanticActive ? searchQuery : "",
       album: activeAlbum?.id || null,
       aiStatus: aiStatusFilter || null,
       hasText: hasTextOnly ? true : null,
@@ -60,6 +60,7 @@ export function GalleryPage({
     [
       favoriteOnly,
       searchMode,
+      isSemanticActive,
       searchQuery,
       activeAlbum?.id,
       aiStatusFilter,
@@ -72,20 +73,17 @@ export function GalleryPage({
   );
 
   const photosQuery = useInfinitePhotos(filters);
-  const semanticQuery = useSemanticSearch(searchQuery, isSemanticActive);
   const toggleFavorite = useTogglePhotoFavorite();
   const bulkFavorite = useBulkFavoritePhotos();
   const bulkDelete = useBulkDeletePhotos();
   const reprocessPhotos = useReprocessPhotos();
 
-  const photos = useMemo(() => {
-    if (isSemanticActive) {
-      return semanticQuery.data?.results || [];
-    }
-    return photosQuery.data?.pages?.flatMap((page) => page.results || []) || [];
-  }, [isSemanticActive, semanticQuery.data, photosQuery.data]);
+  const photos = useMemo(
+    () => photosQuery.data?.pages?.flatMap((page) => page.results || []) || [],
+    [photosQuery.data]
+  );
 
-  const activeQuery = isSemanticActive ? semanticQuery : photosQuery;
+  const activeQuery = photosQuery;
 
   useEffect(() => {
     setSelectedIds(new Set());
@@ -374,17 +372,9 @@ export function GalleryPage({
           selectionMode={selectionMode}
           onToggleSelect={handleToggleSelect}
           onOpenPhoto={handleOpenPhoto}
-          hasNextPage={
-            isSemanticActive ? false : Boolean(photosQuery.hasNextPage)
-          }
-          isFetchingNextPage={
-            isSemanticActive ? false : photosQuery.isFetchingNextPage
-          }
-          onLoadMore={() => {
-            if (!isSemanticActive) {
-              photosQuery.fetchNextPage();
-            }
-          }}
+          hasNextPage={Boolean(photosQuery.hasNextPage)}
+          isFetchingNextPage={photosQuery.isFetchingNextPage}
+          onLoadMore={() => photosQuery.fetchNextPage()}
         />
       )}
 

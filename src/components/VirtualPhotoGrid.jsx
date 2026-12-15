@@ -1,10 +1,97 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveMediaUrl } from "../api/photos";
+import { decodeBlurHashToDataUrl } from "../utils/blurhash";
 
 const GAP_PX = 10;
 const TARGET_TILE_WIDTH = 190;
 const HEADER_HEIGHT = 44;
+
+function PhotoTile({
+  photo,
+  tileSize,
+  isSelected,
+  selectionMode,
+  onToggleSelect,
+  onOpenPhoto,
+}) {
+  const [loaded, setLoaded] = useState(false);
+  const blurhashDataUrl = useMemo(
+    () => decodeBlurHashToDataUrl(photo.blurhash),
+    [photo.blurhash]
+  );
+
+  useEffect(() => {
+    setLoaded(false);
+  }, [photo.id, photo.thumb_300_url]);
+
+  return (
+    <div
+      className={`photo-tile ${isSelected ? "photo-tile-selected" : ""}`}
+      style={{
+        width: `${tileSize}px`,
+        height: `${tileSize}px`,
+        backgroundImage: blurhashDataUrl ? `url(${blurhashDataUrl})` : undefined,
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+      }}
+      onClick={() => {
+        if (selectionMode) {
+          onToggleSelect(photo.id);
+        } else {
+          onOpenPhoto(photo);
+        }
+      }}
+    >
+      <img
+        src={resolveMediaUrl(photo.thumb_300_url)}
+        alt={photo.original_filename}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        className={`photo-tile-img ${loaded ? "photo-tile-img-loaded" : ""}`}
+      />
+      <button
+        type="button"
+        aria-label={isSelected ? "Deselect photo" : "Select photo"}
+        className={`tile-select-btn ${
+          isSelected ? "tile-select-btn-checked" : ""
+        }`}
+        onClick={(event) => {
+          event.stopPropagation();
+          onToggleSelect(photo.id);
+        }}
+      >
+        {isSelected ? "✓" : ""}
+      </button>
+      {photo.ai_status && photo.ai_status !== "COMPLETED" && (
+        <span
+          className={`tile-ai-dot tile-ai-${photo.ai_status.toLowerCase()}`}
+          title={
+            photo.ai_error
+              ? `AI ${photo.ai_status}: ${photo.ai_error}`
+              : `AI: ${photo.ai_status}`
+          }
+          aria-label={`AI status: ${photo.ai_status}`}
+        />
+      )}
+      {photo.has_text && (
+        <span
+          className="tile-text-badge"
+          title="Contains detected text (OCR)"
+          aria-label="Contains text"
+        >
+          T
+        </span>
+      )}
+      {photo.is_favorite && (
+        <span className="tile-favorite-badge" title="Favorite" aria-label="Favorite">
+          ★
+        </span>
+      )}
+    </div>
+  );
+}
 
 function formatGroupDate(isoString) {
   if (!isoString) return "Unknown Date";
@@ -153,77 +240,17 @@ export function VirtualPhotoGrid({
                 gap: `${GAP_PX}px`,
               }}
             >
-              {item.photos.map((photo) => {
-                const isSelected = selectedIds.has(photo.id);
-                return (
-                  <div
-                    key={photo.id}
-                    className={`photo-tile ${
-                      isSelected ? "photo-tile-selected" : ""
-                    }`}
-                    style={{ width: `${tileSize}px`, height: `${tileSize}px` }}
-                    onClick={() => {
-                      if (selectionMode) {
-                        onToggleSelect(photo.id);
-                      } else {
-                        onOpenPhoto(photo);
-                      }
-                    }}
-                  >
-                    <img
-                      src={resolveMediaUrl(photo.thumb_300_url)}
-                      alt={photo.original_filename}
-                      loading="lazy"
-                      decoding="async"
-                      className="photo-tile-img"
-                    />
-                    <button
-                      type="button"
-                      aria-label={
-                        isSelected ? "Deselect photo" : "Select photo"
-                      }
-                      className={`tile-select-btn ${
-                        isSelected ? "tile-select-btn-checked" : ""
-                      }`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onToggleSelect(photo.id);
-                      }}
-                    >
-                      {isSelected ? "✓" : ""}
-                    </button>
-                    {photo.ai_status && photo.ai_status !== "COMPLETED" && (
-                      <span
-                        className={`tile-ai-dot tile-ai-${photo.ai_status.toLowerCase()}`}
-                        title={
-                          photo.ai_error
-                            ? `AI ${photo.ai_status}: ${photo.ai_error}`
-                            : `AI: ${photo.ai_status}`
-                        }
-                        aria-label={`AI status: ${photo.ai_status}`}
-                      />
-                    )}
-                    {photo.has_text && (
-                      <span
-                        className="tile-text-badge"
-                        title="Contains detected text (OCR)"
-                        aria-label="Contains text"
-                      >
-                        T
-                      </span>
-                    )}
-                    {photo.is_favorite && (
-                      <span
-                        className="tile-favorite-badge"
-                        title="Favorite"
-                        aria-label="Favorite"
-                      >
-                        ★
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
+              {item.photos.map((photo) => (
+                <PhotoTile
+                  key={photo.id}
+                  photo={photo}
+                  tileSize={tileSize}
+                  isSelected={selectedIds.has(photo.id)}
+                  selectionMode={selectionMode}
+                  onToggleSelect={onToggleSelect}
+                  onOpenPhoto={onOpenPhoto}
+                />
+              ))}
             </div>
           );
         })}

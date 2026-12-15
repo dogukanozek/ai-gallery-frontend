@@ -34,6 +34,7 @@ export function buildPhotoQueryParams({
   hasText = null,
   hasFaces = null,
   ocrQuery = "",
+  semanticQuery = "",
   persons = [],
   sort = "newest",
   pageSize = 60,
@@ -50,6 +51,9 @@ export function buildPhotoQueryParams({
   if (hasFaces === true) params.has_faces = "true";
   if (hasFaces === false) params.has_faces = "false";
   if (ocrQuery && ocrQuery.trim()) params.ocr_query = ocrQuery.trim();
+  if (semanticQuery && semanticQuery.trim()) {
+    params.semantic_query = semanticQuery.trim();
+  }
   if (Array.isArray(persons) && persons.length > 0) {
     params.persons = persons.join(",");
   }
