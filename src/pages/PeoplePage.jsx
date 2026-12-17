@@ -9,18 +9,36 @@ import {
   useRenamePerson,
 } from "../hooks/usePeople";
 
-function describeThreshold(value) {
-  if (value <= 0.48) return "Strict";
-  if (value <= 0.62) return "Balanced";
-  return "Broad";
-}
+const REGROUP_PRESETS = [
+  {
+    id: "strict",
+    title: "Strict",
+    badge: "High precision",
+    description: "Only very certain matches. Best to avoid mixing lookalikes.",
+    threshold: 0.46,
+  },
+  {
+    id: "balanced",
+    title: "Balanced",
+    badge: "Recommended",
+    description: "Best everyday balance for most personal photo libraries.",
+    threshold: 0.58,
+  },
+  {
+    id: "flexible",
+    title: "Flexible",
+    badge: "Wider match",
+    description: "Groups side angles, sunglasses, lighting changes, and older shots.",
+    threshold: 0.68,
+  },
+];
 
 export function PeoplePage({ onFilterPhotosByPeople }) {
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [editingPerson, setEditingPerson] = useState(null);
   const [nameInput, setNameInput] = useState("");
   const [showReclusterModal, setShowReclusterModal] = useState(false);
-  const [threshold, setThreshold] = useState(0.58);
+  const [selectedPreset, setSelectedPreset] = useState("balanced");
   const [keepNamed, setKeepNamed] = useState(true);
   const [feedback, setFeedback] = useState("");
 
@@ -130,16 +148,21 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
 
   const handleRunRecluster = async (event) => {
     event.preventDefault();
+    const presetObj =
+      REGROUP_PRESETS.find((item) => item.id === selectedPreset) ||
+      REGROUP_PRESETS[1];
     const summary = await reclusterPeople.mutateAsync({
-      threshold,
+      threshold: presetObj.threshold,
       resetAll: !keepNamed,
     });
     setSelectedIds(new Set());
     setShowReclusterModal(false);
     setFeedback(
-      `Regrouped ${summary?.total_processed ?? 0} face(s): ${
-        summary?.assigned_existing ?? 0
-      } matched existing, ${summary?.created_clusters ?? 0} new group(s).`
+      `Regrouped ${summary?.total_processed ?? 0} face(s) using ${
+        presetObj.title
+      } matching: ${summary?.assigned_existing ?? 0} matched existing, ${
+        summary?.created_clusters ?? 0
+      } new group(s).`
     );
   };
 
@@ -379,30 +402,42 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
 
             <form className="recluster-form" onSubmit={handleRunRecluster}>
               <p className="recluster-desc">
-                Adjust how closely faces need to match to be grouped under the
-                same person.
+                Choose how strictly faces should match before being grouped as
+                the same person:
               </p>
 
-              <div className="recluster-slider-block">
-                <div className="recluster-slider-header">
-                  <span>Matching Sensitivity</span>
-                  <span className="recluster-badge">
-                    {describeThreshold(threshold)} ({threshold.toFixed(2)})
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  className="recluster-range"
-                  min="0.40"
-                  max="0.76"
-                  step="0.02"
-                  value={threshold}
-                  onChange={(e) => setThreshold(Number(e.target.value))}
-                />
-                <div className="recluster-scale-labels">
-                  <span>Strict (fewer merges)</span>
-                  <span>Broad (more merges)</span>
-                </div>
+              <div className="preset-cards-list" role="radiogroup" aria-label="Matching sensitivity">
+                {REGROUP_PRESETS.map((preset) => {
+                  const isActive = selectedPreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isActive}
+                      className={`preset-option-card ${
+                        isActive ? "preset-option-card-active" : ""
+                      }`}
+                      onClick={() => setSelectedPreset(preset.id)}
+                    >
+                      <div className="preset-option-top">
+                        <span className="preset-option-title">{preset.title}</span>
+                        <span
+                          className={`preset-option-badge ${
+                            preset.id === "balanced"
+                              ? "preset-option-badge-rec"
+                              : ""
+                          }`}
+                        >
+                          {preset.badge}
+                        </span>
+                      </div>
+                      <div className="preset-option-desc">
+                        {preset.description}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
 
               <label className="recluster-checkbox-row">

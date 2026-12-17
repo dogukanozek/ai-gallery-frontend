@@ -36,6 +36,13 @@ export function buildPhotoQueryParams({
   ocrQuery = "",
   semanticQuery = "",
   persons = [],
+  dateFrom = "",
+  dateTo = "",
+  faceCount = null,
+  minFaces = null,
+  orientation = "",
+  folder = "",
+  camera = "",
   sort = "newest",
   pageSize = 60,
 } = {}) {
@@ -57,6 +64,17 @@ export function buildPhotoQueryParams({
   if (Array.isArray(persons) && persons.length > 0) {
     params.persons = persons.join(",");
   }
+  if (dateFrom) params.date_from = dateFrom;
+  if (dateTo) params.date_to = dateTo;
+  if (faceCount !== null && faceCount !== "" && !Number.isNaN(Number(faceCount))) {
+    params.face_count = Number(faceCount);
+  }
+  if (minFaces !== null && minFaces !== "" && !Number.isNaN(Number(minFaces))) {
+    params.min_faces = Number(minFaces);
+  }
+  if (orientation) params.orientation = orientation;
+  if (folder) params.folder = folder;
+  if (camera) params.camera = camera;
   return params;
 }
 
@@ -139,5 +157,10 @@ export async function fetchLibraryScanStatus(client = apiClient) {
 
 export async function triggerLibraryScan(client = apiClient) {
   const response = await client.post("/api/gallery/library/scan/");
+  return response.data;
+}
+
+export async function fetchFilterOptions(client = apiClient) {
+  const response = await client.get("/api/gallery/filter-options/");
   return response.data;
 }

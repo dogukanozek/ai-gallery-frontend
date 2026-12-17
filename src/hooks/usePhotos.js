@@ -8,6 +8,7 @@ import {
   bulkDeletePhotos,
   bulkFavoritePhotos,
   fetchAIStatus,
+  fetchFilterOptions,
   fetchLibraryScanStatus,
   fetchPhotos,
   fetchSimilarFrames,
@@ -124,6 +125,15 @@ export function useTriggerLibraryScan() {
       queryClient.invalidateQueries({ queryKey: ["gallery", "library-status"] });
       queryClient.invalidateQueries({ queryKey: ["gallery", "ai-status"] });
       queryClient.invalidateQueries({ queryKey: ["photos"] });
+      queryClient.invalidateQueries({ queryKey: ["gallery", "filter-options"] });
     },
+  });
+}
+
+export function useFilterOptions() {
+  return useQuery({
+    queryKey: ["gallery", "filter-options"],
+    queryFn: () => fetchFilterOptions(),
+    staleTime: 60000,
   });
 }
