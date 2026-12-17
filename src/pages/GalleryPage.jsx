@@ -26,6 +26,13 @@ export function GalleryPage({
   searchMode = "keyword",
   activeAlbum,
   selectedPersons = [],
+  favoriteOnly = false,
+  textFilter = null,
+  hasFacesOnly = false,
+  onToggleFavoriteOnly,
+  onTextFilterChange,
+  onToggleHasFacesOnly,
+  onResetQuickFilters,
   onClearAlbum,
   onRemovePerson,
   onClearPersons,
@@ -33,9 +40,6 @@ export function GalleryPage({
   onSyncFolders,
   isSyncing = false,
 }) {
-  const [favoriteOnly, setFavoriteOnly] = useState(false);
-  const [hasTextOnly, setHasTextOnly] = useState(false);
-  const [hasFacesOnly, setHasFacesOnly] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -66,7 +70,7 @@ export function GalleryPage({
       search: searchMode === "keyword" ? searchQuery : "",
       semanticQuery: isSemanticActive ? searchQuery : "",
       album: activeAlbum?.id || null,
-      hasText: hasTextOnly ? true : null,
+      hasText: textFilter,
       hasFaces: hasFacesOnly ? true : null,
       persons: selectedPersonIds,
       dateFrom,
@@ -82,7 +86,7 @@ export function GalleryPage({
       isSemanticActive,
       searchQuery,
       activeAlbum?.id,
-      hasTextOnly,
+      textFilter,
       hasFacesOnly,
       selectedPersonIds,
       dateFrom,
@@ -137,7 +141,21 @@ export function GalleryPage({
       } else {
         next.add(photoId);
       }
-      if (next.size > 0) setSelectionMode(true);
+      setSelectionMode(next.size > 0);
+      return next;
+    });
+  };
+
+  const handleToggleSelectGroup = (photoIds) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      const allSelected = photoIds.every((id) => next.has(id));
+      if (allSelected) {
+        photoIds.forEach((id) => next.delete(id));
+      } else {
+        photoIds.forEach((id) => next.add(id));
+      }
+      setSelectionMode(next.size > 0);
       return next;
     });
   };
@@ -220,6 +238,7 @@ export function GalleryPage({
     setFaceFilterMode("any");
     setExactFaceCount("");
     setFolder("");
+    onTextFilterChange(null);
   };
 
   const detailedFilterCount = [
@@ -235,72 +254,109 @@ export function GalleryPage({
   const hasActiveFilters = Boolean(
     searchQuery ||
       favoriteOnly ||
-      hasTextOnly ||
+      textFilter !== null ||
       hasFacesOnly ||
       selectedPersons.length > 0 ||
       activeAlbum ||
       detailedFilterCount > 0
   );
 
-  const isDefaultFilter = !favoriteOnly && !hasTextOnly && !hasFacesOnly;
+  const isDefaultFilter =
+    !favoriteOnly && textFilter === null && !hasFacesOnly;
   const filterOptions = filterOptionsQuery.data || {};
   const availableYears = filterOptions.years || [];
   const availableFolders = filterOptions.folders || [];
+
+  const headerTitle = activeAlbum
+    ? activeAlbum.title
+    : favoriteOnly && textFilter === null && !hasFacesOnly
+    ? "Favorites"
+    : textFilter === true && !favoriteOnly && !hasFacesOnly
+    ? "Documents & Text"
+    : null;
 
   return (
     <section className="gallery-page">
       <div className="gallery-header">
         <div className="gallery-title-group">
-          <h1 className="page-title">
-            {activeAlbum ? activeAlbum.title : "Photos"}
-          </h1>
           {activeAlbum && (
             <button
               type="button"
-              className="secondary-btn"
+              className="icon-circle-btn"
               onClick={onClearAlbum}
+              title="Back to all photos"
+              aria-label="Back to all photos"
             >
-              ← All Photos
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M19 12H5M12 19l-7-7 7-7" />
+              </svg>
             </button>
           )}
-        </div>
-
-        <div className="gallery-controls">
+          {headerTitle && <h1 className="page-title">{headerTitle}</h1>}
           <div className="filter-pills-group" role="group" aria-label="Quick filters">
             <button
               type="button"
               className={`filter-pill ${isDefaultFilter ? "filter-pill-active" : ""}`}
-              onClick={() => {
-                setFavoriteOnly(false);
-                setHasTextOnly(false);
-                setHasFacesOnly(false);
-              }}
+              onClick={onResetQuickFilters}
             >
               All
             </button>
             <button
               type="button"
               className={`filter-pill ${favoriteOnly ? "filter-pill-active" : ""}`}
-              onClick={() => setFavoriteOnly((prev) => !prev)}
+              onClick={onToggleFavoriteOnly}
             >
-              ★ Favorites
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill={favoriteOnly ? "currentColor" : "none"}
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+              </svg>
+              Favorites
             </button>
             <button
               type="button"
-              className={`filter-pill ${hasTextOnly ? "filter-pill-active" : ""}`}
-              onClick={() => setHasTextOnly((prev) => !prev)}
+              className={`filter-pill ${textFilter === true ? "filter-pill-active" : ""}`}
+              onClick={() =>
+                onTextFilterChange(textFilter === true ? null : true)
+              }
             >
               Text
             </button>
             <button
               type="button"
+              className={`filter-pill ${textFilter === false ? "filter-pill-active" : ""}`}
+              onClick={() =>
+                onTextFilterChange(textFilter === false ? null : false)
+              }
+            >
+              No Text
+            </button>
+            <button
+              type="button"
               className={`filter-pill ${hasFacesOnly ? "filter-pill-active" : ""}`}
-              onClick={() => setHasFacesOnly((prev) => !prev)}
+              onClick={onToggleHasFacesOnly}
             >
               People
             </button>
           </div>
+        </div>
 
+        <div className="gallery-controls">
           <button
             type="button"
             className={`secondary-btn ${
@@ -308,11 +364,24 @@ export function GalleryPage({
             }`}
             onClick={() => setShowFilters((prev) => !prev)}
           >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+            </svg>
             Filters{detailedFilterCount > 0 ? ` (${detailedFilterCount})` : ""}
           </button>
 
           <select
-            className="select-input"
+            className="select-input select-pill"
             value={sortOrder}
             onChange={(e) => setSortOrder(e.target.value)}
             aria-label="Sort order"
@@ -510,6 +579,39 @@ export function GalleryPage({
             </div>
 
             <div className="filter-group">
+              <div className="filter-group-label">Text in Photo</div>
+              <div className="filter-chip-row">
+                <button
+                  type="button"
+                  className={`mini-chip ${
+                    textFilter === null ? "mini-chip-active" : ""
+                  }`}
+                  onClick={() => onTextFilterChange(null)}
+                >
+                  Any
+                </button>
+                <button
+                  type="button"
+                  className={`mini-chip ${
+                    textFilter === true ? "mini-chip-active" : ""
+                  }`}
+                  onClick={() => onTextFilterChange(true)}
+                >
+                  With Text
+                </button>
+                <button
+                  type="button"
+                  className={`mini-chip ${
+                    textFilter === false ? "mini-chip-active" : ""
+                  }`}
+                  onClick={() => onTextFilterChange(false)}
+                >
+                  No Text
+                </button>
+              </div>
+            </div>
+
+            <div className="filter-group">
               <div className="filter-group-label">Folder</div>
               <div className="filter-select-stack">
                 <select
@@ -610,9 +712,7 @@ export function GalleryPage({
               type="button"
               className="secondary-btn"
               onClick={() => {
-                setFavoriteOnly(false);
-                setHasTextOnly(false);
-                setHasFacesOnly(false);
+                onResetQuickFilters();
                 resetDetailedFilters();
                 onClearPersons();
                 if (activeAlbum) onClearAlbum();
@@ -648,6 +748,7 @@ export function GalleryPage({
           selectedIds={selectedIds}
           selectionMode={selectionMode}
           onToggleSelect={handleToggleSelect}
+          onToggleSelectGroup={handleToggleSelectGroup}
           onOpenPhoto={handleOpenPhoto}
           hasNextPage={Boolean(photosQuery.hasNextPage)}
           isFetchingNextPage={photosQuery.isFetchingNextPage}

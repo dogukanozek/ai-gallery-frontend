@@ -67,7 +67,19 @@ export function AlbumsPage({ onOpenAlbum }) {
             className="primary-btn"
             disabled={createAlbum.isPending || !newTitle.trim()}
           >
-            + Create Album
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Create album
           </button>
         </form>
       </div>
@@ -108,8 +120,79 @@ export function AlbumsPage({ onOpenAlbum }) {
                       className="album-cover-img"
                     />
                   ) : (
-                    <div className="album-cover-empty">Empty Album</div>
+                    <div className="album-cover-empty">
+                      <svg
+                        width="28"
+                        height="28"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <rect x="3" y="3" width="18" height="18" rx="3" />
+                        <circle cx="8.5" cy="8.5" r="1.5" />
+                        <path d="M21 15l-5-5L5 21" />
+                      </svg>
+                      <span>Empty album</span>
+                    </div>
                   )}
+
+                  <span className="album-count-pill">{album.photo_count}</span>
+
+                  <div className="album-hover-actions">
+                    <button
+                      type="button"
+                      className="album-overlay-btn"
+                      title="Rename album"
+                      aria-label={`Rename ${album.title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingId(album.id);
+                        setEditingTitle(album.title);
+                      }}
+                    >
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      className="album-overlay-btn album-overlay-btn-danger"
+                      title="Delete album"
+                      aria-label={`Delete ${album.title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDelete(album);
+                      }}
+                    >
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                        <path d="M10 11v6M14 11v6" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="album-card-body">
@@ -120,6 +203,7 @@ export function AlbumsPage({ onOpenAlbum }) {
                         className="text-input"
                         value={editingTitle}
                         onChange={(e) => setEditingTitle(e.target.value)}
+                        autoFocus
                       />
                       <button
                         type="button"
@@ -138,35 +222,12 @@ export function AlbumsPage({ onOpenAlbum }) {
                     </div>
                   ) : (
                     <>
-                      <div className="album-card-title">{album.title}</div>
-                      <div className="album-card-meta">
-                        {album.photo_count} photo(s)
+                      <div className="album-card-title" title={album.title}>
+                        {album.title}
                       </div>
-                      <div className="album-card-actions">
-                        <button
-                          type="button"
-                          className="secondary-btn"
-                          onClick={() => onOpenAlbum(album)}
-                        >
-                          Open
-                        </button>
-                        <button
-                          type="button"
-                          className="secondary-btn"
-                          onClick={() => {
-                            setEditingId(album.id);
-                            setEditingTitle(album.title);
-                          }}
-                        >
-                          Rename
-                        </button>
-                        <button
-                          type="button"
-                          className="danger-btn"
-                          onClick={() => handleDelete(album)}
-                        >
-                          Delete
-                        </button>
+                      <div className="album-card-meta">
+                        {album.photo_count}{" "}
+                        {album.photo_count === 1 ? "item" : "items"}
                       </div>
                     </>
                   )}

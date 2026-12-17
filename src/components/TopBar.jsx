@@ -9,6 +9,7 @@ export function TopBar({
   onSearchModeChange,
   onSearchChange,
   onGoHome,
+  onGoImport,
 }) {
   const { data, isLoading, isError } = healthQuery;
   const isOffline = !isLoading && (isError || data?.status !== "ok");
@@ -31,21 +32,24 @@ export function TopBar({
             if (e.key === "Enter") onGoHome();
           }}
         >
-          <span className="brand-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="3" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <path d="M21 15l-5-5L5 21" />
-            </svg>
-          </span>
-          <span>AI Gallery</span>
+          <span>AI</span>
+          <span className="brand-text-muted">Gallery</span>
         </div>
 
         <div className="search-bar-group">
           <span className="search-icon" aria-hidden="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <path d="M21 21l-4.35-4.35" />
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="11" cy="11" r="7.5" />
+              <path d="M20 20l-4.2-4.2" />
             </svg>
           </span>
           <input
@@ -53,14 +57,39 @@ export function TopBar({
             className="search-input"
             placeholder={
               searchMode === "semantic"
-                ? 'Describe a scene (e.g. "night street", "beach sunset")...'
-                : "Search photos, folders, or text inside images..."
+                ? 'Describe a scene (e.g. "night street", "beach sunset")'
+                : "Search photos, folders, or text inside images"
             }
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             aria-label="Search photos"
           />
-          <div className="search-mode-segmented" role="group" aria-label="Search mode">
+          {searchQuery && (
+            <button
+              type="button"
+              className="search-clear-btn"
+              onClick={() => onSearchChange("")}
+              aria-label="Clear search"
+              title="Clear search"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          )}
+          <div
+            className="search-mode-segmented"
+            role="group"
+            aria-label="Search mode"
+          >
             <button
               type="button"
               className={`search-mode-pill ${
@@ -102,11 +131,50 @@ export function TopBar({
 
         <button
           type="button"
+          className="topbar-action-btn"
+          onClick={onGoImport}
+          title="Import photos or folders"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Import</span>
+        </button>
+
+        <button
+          type="button"
           className="primary-btn"
           disabled={isSyncing}
           onClick={onSyncFolders}
+          title="Scan local photo folders"
         >
-          {isSyncing ? "Scanning..." : "Sync Folders"}
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={isSyncing ? "spin-icon" : ""}
+            aria-hidden="true"
+          >
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+            <path d="M16 16h5v5" />
+          </svg>
+          <span>{isSyncing ? "Syncing..." : "Sync Folders"}</span>
         </button>
       </div>
     </header>

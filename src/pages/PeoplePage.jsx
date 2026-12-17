@@ -172,8 +172,8 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
         <div>
           <h1 className="page-title">People</h1>
           <p className="page-subtitle">
-            Click faces to select for filtering together, merging, or removing
-            unwanted detections.
+            Click a person to view their photos, or select multiple faces to
+            filter together or merge.
           </p>
         </div>
 
@@ -206,7 +206,28 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
       {selectedIds.size > 0 && (
         <div className="selection-toolbar">
           <div className="selection-info">
-            <strong>{selectedIds.size}</strong> selected
+            <button
+              type="button"
+              className="icon-circle-btn"
+              disabled={isMutating}
+              onClick={() => setSelectedIds(new Set())}
+              aria-label="Clear selection"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+            <span>
+              <strong>{selectedIds.size}</strong> selected
+            </span>
           </div>
           <div className="selection-actions">
             <button
@@ -235,14 +256,6 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
             >
               Delete Selected ({selectedIds.size})
             </button>
-            <button
-              type="button"
-              className="secondary-btn"
-              disabled={isMutating}
-              onClick={() => setSelectedIds(new Set())}
-            >
-              Clear
-            </button>
           </div>
         </div>
       )}
@@ -266,7 +279,7 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
           <div className="people-grid">
             {people.map((person) => {
               const isSelected = selectedIds.has(person.id);
-              const displayName = person.name || "Unknown Person";
+              const displayName = person.name || "Add a name";
               return (
                 <div
                   key={person.id}
@@ -274,6 +287,33 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
                     isSelected ? "person-card-selected" : ""
                   }`}
                 >
+                  <button
+                    type="button"
+                    className={`person-select-toggle ${
+                      isSelected ? "person-select-toggle-checked" : ""
+                    }`}
+                    aria-label={isSelected ? `Deselect ${displayName}` : `Select ${displayName}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleSelect(person.id);
+                    }}
+                  >
+                    {isSelected && (
+                      <svg
+                        width="12"
+                        height="12"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
+                  </button>
+
                   <button
                     type="button"
                     className="person-delete-btn"
@@ -285,16 +325,38 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
                       handleDeleteSingle(person);
                     }}
                   >
-                    ×
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    >
+                      <path d="M18 6L6 18M6 6l12 12" />
+                    </svg>
                   </button>
 
                   <div
                     className="person-avatar-wrap"
-                    onClick={() => toggleSelect(person.id)}
+                    onClick={() => {
+                      if (selectedIds.size > 0) {
+                        toggleSelect(person.id);
+                      } else {
+                        onFilterPhotosByPeople([person]);
+                      }
+                    }}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") toggleSelect(person.id);
+                      if (e.key === "Enter") {
+                        if (selectedIds.size > 0) {
+                          toggleSelect(person.id);
+                        } else {
+                          onFilterPhotosByPeople([person]);
+                        }
+                      }
                     }}
                   >
                     {person.cover_face_url ? (
@@ -306,13 +368,19 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
                     ) : (
                       <div className="person-avatar-placeholder">?</div>
                     )}
-                    {isSelected && <span className="person-check">✓</span>}
                   </div>
 
-                  <div className="person-name" title={displayName}>
+                  <div
+                    className="person-name"
+                    title={displayName}
+                    style={!person.name ? { color: "var(--accent)" } : undefined}
+                  >
                     {displayName}
                   </div>
-                  <div className="person-meta">{person.photo_count} photo(s)</div>
+                  <div className="person-meta">
+                    {person.photo_count}{" "}
+                    {person.photo_count === 1 ? "photo" : "photos"}
+                  </div>
 
                   <div className="person-card-actions">
                     <button
@@ -320,7 +388,7 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
                       className="secondary-btn person-mini-btn"
                       onClick={() => onFilterPhotosByPeople([person])}
                     >
-                      View Photos
+                      View
                     </button>
                     <button
                       type="button"
@@ -359,10 +427,21 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
               <h3>Rename Person</h3>
               <button
                 type="button"
-                className="secondary-btn"
+                className="icon-circle-btn"
                 onClick={() => setEditingPerson(null)}
+                aria-label="Close"
               >
-                ✕
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
+                  <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
               </button>
             </div>
             <form className="modal-create-form" onSubmit={handleRenameSubmit}>
@@ -393,10 +472,21 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
               <h3>Regroup Faces</h3>
               <button
                 type="button"
-                className="secondary-btn"
+                className="icon-circle-btn"
                 onClick={() => setShowReclusterModal(false)}
+                aria-label="Close"
               >
-                ✕
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
+                  <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
               </button>
             </div>
 
@@ -406,7 +496,11 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
                 the same person:
               </p>
 
-              <div className="preset-cards-list" role="radiogroup" aria-label="Matching sensitivity">
+              <div
+                className="preset-cards-list"
+                role="radiogroup"
+                aria-label="Matching sensitivity"
+              >
                 {REGROUP_PRESETS.map((preset) => {
                   const isActive = selectedPreset === preset.id;
                   return (

@@ -19,6 +19,9 @@ export function App() {
   const [searchMode, setSearchMode] = useState("keyword");
   const [activeAlbum, setActiveAlbum] = useState(null);
   const [selectedPersons, setSelectedPersons] = useState([]);
+  const [favoriteOnly, setFavoriteOnly] = useState(false);
+  const [textFilter, setTextFilter] = useState(null); // null | true | false
+  const [hasFacesOnly, setHasFacesOnly] = useState(false);
 
   const healthQuery = useHealth();
   const aiStatusQuery = useAIStatus();
@@ -28,20 +31,62 @@ export function App() {
   const handleSelectPage = (pageId) => {
     if (pageId === "gallery") {
       setActiveAlbum(null);
+      setFavoriteOnly(false);
+      setTextFilter(null);
+      setHasFacesOnly(false);
+      setActivePage("gallery");
+      return;
+    }
+    if (pageId === "favorites") {
+      setActiveAlbum(null);
+      setFavoriteOnly(true);
+      setTextFilter(null);
+      setHasFacesOnly(false);
+      setActivePage("gallery");
+      return;
+    }
+    if (pageId === "documents") {
+      setActiveAlbum(null);
+      setFavoriteOnly(false);
+      setTextFilter(true);
+      setHasFacesOnly(false);
+      setActivePage("gallery");
+      return;
     }
     setActivePage(pageId);
   };
 
   const handleOpenAlbum = (album) => {
     setActiveAlbum(album);
+    setFavoriteOnly(false);
+    setTextFilter(null);
+    setHasFacesOnly(false);
     setActivePage("gallery");
   };
 
   const handleFilterPhotosByPeople = (persons) => {
     setSelectedPersons(persons);
     setActiveAlbum(null);
+    setFavoriteOnly(false);
+    setTextFilter(null);
+    setHasFacesOnly(false);
     setActivePage("gallery");
   };
+
+  const activeNavId =
+    activePage === "gallery" && !activeAlbum && selectedPersons.length === 0
+      ? favoriteOnly && textFilter === null && !hasFacesOnly
+        ? "favorites"
+        : textFilter === true && !favoriteOnly && !hasFacesOnly
+        ? "documents"
+        : "gallery"
+      : activePage === "gallery" && activeAlbum
+      ? "albums"
+      : activePage;
+
+  const isSyncing =
+    triggerLibraryScan.isPending ||
+    libraryStatusQuery.data?.status === "scanning";
 
   const renderPage = () => {
     switch (activePage) {
@@ -70,6 +115,17 @@ export function App() {
             searchMode={searchMode}
             activeAlbum={activeAlbum}
             selectedPersons={selectedPersons}
+            favoriteOnly={favoriteOnly}
+            textFilter={textFilter}
+            hasFacesOnly={hasFacesOnly}
+            onToggleFavoriteOnly={() => setFavoriteOnly((prev) => !prev)}
+            onTextFilterChange={setTextFilter}
+            onToggleHasFacesOnly={() => setHasFacesOnly((prev) => !prev)}
+            onResetQuickFilters={() => {
+              setFavoriteOnly(false);
+              setTextFilter(null);
+              setHasFacesOnly(false);
+            }}
             onClearAlbum={() => setActiveAlbum(null)}
             onRemovePerson={(personId) =>
               setSelectedPersons((prev) => prev.filter((p) => p.id !== personId))
@@ -77,10 +133,7 @@ export function App() {
             onClearPersons={() => setSelectedPersons([])}
             onGoImport={() => setActivePage("import")}
             onSyncFolders={() => triggerLibraryScan.mutate()}
-            isSyncing={
-              triggerLibraryScan.isPending ||
-              libraryStatusQuery.data?.status === "scanning"
-            }
+            isSyncing={isSyncing}
           />
         );
     }
@@ -92,10 +145,7 @@ export function App() {
         healthQuery={healthQuery}
         aiStats={aiStatusQuery.data}
         libraryStatus={libraryStatusQuery.data}
-        isSyncing={
-          triggerLibraryScan.isPending ||
-          libraryStatusQuery.data?.status === "scanning"
-        }
+        isSyncing={isSyncing}
         onSyncFolders={() => triggerLibraryScan.mutate()}
         searchQuery={searchQuery}
         searchMode={searchMode}
@@ -107,10 +157,11 @@ export function App() {
           }
         }}
         onGoHome={() => handleSelectPage("gallery")}
+        onGoImport={() => setActivePage("import")}
       />
       <div className="app-body">
         <Sidebar
-          activePage={activePage}
+          activeNavId={activeNavId}
           onSelectPage={handleSelectPage}
           aiStats={aiStatusQuery.data}
           libraryStatus={libraryStatusQuery.data}

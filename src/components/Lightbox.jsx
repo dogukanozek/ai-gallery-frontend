@@ -52,41 +52,131 @@ export function Lightbox({
   return (
     <div className="lightbox-overlay" role="dialog" aria-modal="true">
       <div className="lightbox-toolbar">
-        <div className="lightbox-filename" title={photo.original_filename}>
-          {photo.original_filename}
+        <div className="lightbox-left">
+          <button
+            type="button"
+            className="lightbox-icon-btn"
+            onClick={onClose}
+            title="Back to gallery (Esc)"
+            aria-label="Close viewer"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M19 12H5M12 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <div className="lightbox-filename" title={photo.original_filename}>
+            {photo.original_filename}
+          </div>
         </div>
 
         <div className="lightbox-actions">
           <button
             type="button"
-            className={`secondary-btn ${photo.is_favorite ? "btn-active" : ""}`}
-            onClick={() => onToggleFavorite(photo)}
+            className={`lightbox-icon-btn ${
+              isZoomed ? "lightbox-icon-btn-active" : ""
+            }`}
+            onClick={() => setIsZoomed((prev) => !prev)}
+            title={isZoomed ? "Fit to screen" : "Zoom to original"}
+            aria-label={isZoomed ? "Fit to screen" : "Zoom to original"}
           >
-            {photo.is_favorite ? "★ Favorited" : "☆ Favorite"}
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="M21 21l-4.35-4.35" />
+              {isZoomed ? (
+                <path d="M8 11h6" />
+              ) : (
+                <path d="M11 8v6M8 11h6" />
+              )}
+            </svg>
           </button>
+
           <button
             type="button"
-            className={`secondary-btn ${isZoomed ? "btn-active" : ""}`}
-            onClick={() => setIsZoomed((prev) => !prev)}
+            className={`lightbox-icon-btn ${
+              photo.is_favorite ? "lightbox-icon-btn-active" : ""
+            }`}
+            onClick={() => onToggleFavorite(photo)}
+            title={photo.is_favorite ? "Remove from favorites" : "Favorite"}
+            aria-label={photo.is_favorite ? "Remove from favorites" : "Favorite"}
           >
-            {isZoomed ? "Fit (1080p)" : "Zoom (Original)"}
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill={photo.is_favorite ? "currentColor" : "none"}
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>
           </button>
+
           <a
             href={resolveMediaUrl(photo.download_url)}
             download={photo.original_filename}
-            className="secondary-btn lightbox-link-btn"
+            className="lightbox-icon-btn"
+            title="Download original"
+            aria-label="Download original"
           >
-            Download
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
           </a>
+
           <button
             type="button"
-            className={`secondary-btn ${showInfo ? "btn-active" : ""}`}
+            className={`lightbox-icon-btn ${
+              showInfo ? "lightbox-icon-btn-active" : ""
+            }`}
             onClick={() => setShowInfo((prev) => !prev)}
+            title="Info"
+            aria-label="Photo info"
           >
-            Info
-          </button>
-          <button type="button" className="secondary-btn" onClick={onClose}>
-            ✕ Close
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
           </button>
         </div>
       </div>
@@ -100,7 +190,18 @@ export function Lightbox({
               onClick={onPrev}
               aria-label="Previous photo"
             >
-              ‹
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
             </button>
           )}
 
@@ -124,14 +225,45 @@ export function Lightbox({
               onClick={onNext}
               aria-label="Next photo"
             >
-              ›
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
             </button>
           )}
         </div>
 
         {showInfo && (
           <aside className="exif-drawer" aria-label="Photo EXIF details">
-            <h3>Details</h3>
+            <div className="exif-drawer-header">
+              <h3>Info</h3>
+              <button
+                type="button"
+                className="icon-circle-btn"
+                onClick={() => setShowInfo(false)}
+                aria-label="Close info panel"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                >
+                  <path d="M18 6L6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
             <dl className="exif-list">
               <div className="exif-row">
                 <dt>Filename</dt>
@@ -165,6 +297,24 @@ export function Lightbox({
                 <div className="exif-row">
                   <dt>Analysis Notice</dt>
                   <dd className="text-error">{photo.ai_error}</dd>
+                </div>
+              )}
+              <div className="exif-row">
+                <dt>AI Description</dt>
+                <dd>{photo.ai_caption || "Pending..."}</dd>
+              </div>
+              <div className="exif-row">
+                <dt>Visual AI (Temp)</dt>
+                <dd>
+                  {photo.has_semantic
+                    ? photo.semantic_preview || "Indexed (768-d)"
+                    : "Not indexed"}
+                </dd>
+              </div>
+              {photo.similarity != null && (
+                <div className="exif-row">
+                  <dt>Match Score</dt>
+                  <dd>{(photo.similarity * 100).toFixed(1)}%</dd>
                 </div>
               )}
               {exif.Make && (
