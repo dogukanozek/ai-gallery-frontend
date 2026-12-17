@@ -16,14 +16,11 @@ import {
 export function GalleryPage({
   searchQuery,
   searchMode = "keyword",
-  onToggleSearchMode,
   activeAlbum,
   selectedPersons = [],
   onClearAlbum,
   onRemovePerson,
   onClearPersons,
-  onGoPeople,
-  onGoSimilar,
   onGoImport,
   onSyncFolders,
   isSyncing = false,
@@ -31,7 +28,6 @@ export function GalleryPage({
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [hasTextOnly, setHasTextOnly] = useState(false);
   const [hasFacesOnly, setHasFacesOnly] = useState(false);
-  const [ocrQuery, setOcrQuery] = useState("");
   const [sortOrder, setSortOrder] = useState("newest");
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -54,7 +50,6 @@ export function GalleryPage({
       album: activeAlbum?.id || null,
       hasText: hasTextOnly ? true : null,
       hasFaces: hasFacesOnly ? true : null,
-      ocrQuery,
       persons: selectedPersonIds,
       sort: sortOrder,
     }),
@@ -66,7 +61,6 @@ export function GalleryPage({
       activeAlbum?.id,
       hasTextOnly,
       hasFacesOnly,
-      ocrQuery,
       selectedPersonIds,
       sortOrder,
     ]
@@ -162,10 +156,11 @@ export function GalleryPage({
       favoriteOnly ||
       hasTextOnly ||
       hasFacesOnly ||
-      ocrQuery ||
       selectedPersons.length > 0 ||
       activeAlbum
   );
+
+  const isDefaultFilter = !favoriteOnly && !hasTextOnly && !hasFacesOnly;
 
   return (
     <section className="gallery-page">
@@ -186,13 +181,40 @@ export function GalleryPage({
         </div>
 
         <div className="gallery-controls">
-          <button
-            type="button"
-            className={`secondary-btn ${favoriteOnly ? "btn-active" : ""}`}
-            onClick={() => setFavoriteOnly((prev) => !prev)}
-          >
-            {favoriteOnly ? "★ Favorites" : "☆ Favorites"}
-          </button>
+          <div className="filter-pills-group" role="group" aria-label="Quick filters">
+            <button
+              type="button"
+              className={`filter-pill ${isDefaultFilter ? "filter-pill-active" : ""}`}
+              onClick={() => {
+                setFavoriteOnly(false);
+                setHasTextOnly(false);
+                setHasFacesOnly(false);
+              }}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              className={`filter-pill ${favoriteOnly ? "filter-pill-active" : ""}`}
+              onClick={() => setFavoriteOnly((prev) => !prev)}
+            >
+              ★ Favorites
+            </button>
+            <button
+              type="button"
+              className={`filter-pill ${hasTextOnly ? "filter-pill-active" : ""}`}
+              onClick={() => setHasTextOnly((prev) => !prev)}
+            >
+              Text
+            </button>
+            <button
+              type="button"
+              className={`filter-pill ${hasFacesOnly ? "filter-pill-active" : ""}`}
+              onClick={() => setHasFacesOnly((prev) => !prev)}
+            >
+              People
+            </button>
+          </div>
 
           <select
             className="select-input"
@@ -215,107 +237,43 @@ export function GalleryPage({
               }
             }}
           >
-            {selectionMode ? "Done Selecting" : "Select"}
+            {selectionMode ? "Done" : "Select"}
           </button>
         </div>
       </div>
 
-      <div className="filter-bar" aria-label="Smart filters">
-        <button
-          type="button"
-          className={`secondary-btn ${hasTextOnly ? "btn-active" : ""}`}
-          onClick={() => setHasTextOnly((prev) => !prev)}
-        >
-          {hasTextOnly ? "With Text ✓" : "With Text"}
-        </button>
-
-        <button
-          type="button"
-          className={`secondary-btn ${hasFacesOnly ? "btn-active" : ""}`}
-          onClick={() => setHasFacesOnly((prev) => !prev)}
-        >
-          {hasFacesOnly ? "With People ✓" : "With People"}
-        </button>
-
-        <input
-          type="search"
-          className="text-input ocr-search-input"
-          placeholder="Find text in photos..."
-          value={ocrQuery}
-          onChange={(e) => setOcrQuery(e.target.value)}
-          aria-label="Find text in photos"
-        />
-
-        <button
-          type="button"
-          className={`secondary-btn ${
-            selectedPersons.length > 0 ? "btn-active" : ""
-          }`}
-          onClick={onGoPeople}
-        >
-          {selectedPersons.length > 0
-            ? `People (${selectedPersons.length})`
-            : "Filter by People"}
-        </button>
-
-        {selectedPersons.map((person) => (
-          <span key={person.id} className="person-filter-chip">
-            {person.cover_face_url && (
-              <img
-                src={resolveMediaUrl(person.cover_face_url)}
-                alt={person.name || "Person"}
-                className="person-chip-avatar"
-              />
-            )}
-            <span>{person.name || "Unknown"}</span>
-            <button
-              type="button"
-              className="person-chip-remove"
-              aria-label={`Remove ${person.name || "person"} filter`}
-              onClick={() => onRemovePerson(person.id)}
-            >
-              ×
-            </button>
-          </span>
-        ))}
-
-        {selectedPersons.length > 0 && (
+      {selectedPersons.length > 0 && (
+        <div className="active-people-bar">
+          <span className="active-people-label">Showing together:</span>
+          {selectedPersons.map((person) => (
+            <span key={person.id} className="person-filter-chip">
+              {person.cover_face_url && (
+                <img
+                  src={resolveMediaUrl(person.cover_face_url)}
+                  alt={person.name || "Person"}
+                  className="person-chip-avatar"
+                />
+              )}
+              <span>{person.name || "Unknown"}</span>
+              <button
+                type="button"
+                className="person-chip-remove"
+                aria-label={`Remove ${person.name || "person"} filter`}
+                onClick={() => onRemovePerson(person.id)}
+              >
+                ×
+              </button>
+            </span>
+          ))}
           <button
             type="button"
-            className="secondary-btn"
+            className="secondary-btn person-mini-btn"
             onClick={onClearPersons}
           >
-            Clear People
+            Clear
           </button>
-        )}
-
-        <button
-          type="button"
-          className={`secondary-btn ${
-            searchMode === "semantic" ? "btn-active" : ""
-          }`}
-          onClick={onToggleSearchMode}
-        >
-          {searchMode === "semantic" ? "Visual AI: On" : "Visual AI"}
-        </button>
-
-        <button
-          type="button"
-          className="secondary-btn"
-          onClick={onGoSimilar}
-        >
-          Similar Shots
-        </button>
-
-        {activeBackgroundCount > 0 && (
-          <span
-            className="ai-live-badge"
-            title="Organizing faces and readable text in the background"
-          >
-            Indexing {aiStats?.completed || 0} / {aiStats?.total || 0}
-          </span>
-        )}
-      </div>
+        </div>
+      )}
 
       <SelectionToolbar
         selectedCount={selectedIds.size}

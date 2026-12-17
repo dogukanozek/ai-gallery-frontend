@@ -564,35 +564,52 @@ body,
   flex-wrap: wrap;
 }
 
-.filter-bar {
-  display: flex;
+.filter-pills-group {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  border-radius: var(--radius-md);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
   background-color: var(--bg-secondary);
   border: 1px solid var(--border-subtle);
 }
 
-.ocr-search-input {
-  min-width: 230px;
-  flex: 0 1 260px;
-}
-
-.ai-live-badge {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.filter-pill {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
   padding: 7px 14px;
   border-radius: 999px;
+  font-size: 14.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.filter-pill:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-elevated);
+}
+
+.filter-pill-active {
   background-color: var(--accent-soft);
-  border: 1px solid rgba(99, 102, 241, 0.35);
   color: var(--accent-light);
-  font-size: 13.5px;
   font-weight: 600;
+}
+
+.active-people-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.active-people-label {
+  font-size: 14px;
+  color: var(--text-secondary);
+  font-weight: 500;
 }
 
 .selection-toolbar {
@@ -1133,6 +1150,7 @@ body,
 }
 
 .person-card {
+  position: relative;
   background-color: var(--bg-secondary);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -1142,6 +1160,127 @@ body,
   align-items: center;
   text-align: center;
   transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.person-delete-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 17px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.person-card:hover .person-delete-btn,
+.person-delete-btn:focus-visible {
+  opacity: 1;
+}
+
+.person-delete-btn:hover {
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.45);
+  background-color: rgba(244, 63, 94, 0.14);
+}
+
+.people-feedback-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--accent-soft);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  color: var(--accent-light);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.recluster-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.recluster-desc {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.recluster-slider-block {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.recluster-slider-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.recluster-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  color: var(--accent-light);
+  font-size: 13.5px;
+}
+
+.recluster-range {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.recluster-scale-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.recluster-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.recluster-checkbox-row input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.recluster-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
 .person-card:hover {

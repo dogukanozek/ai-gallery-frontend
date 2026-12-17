@@ -45,3 +45,14 @@ export async function reclusterPeople(
   const response = await client.post("/api/gallery/people/recluster/", payload);
   return response.data;
 }
+
+export async function deletePerson(clusterId, client = apiClient) {
+  await client.delete(`/api/gallery/people/${clusterId}/`);
+}
+
+export async function bulkDeletePeople(clusterIds, client = apiClient) {
+  const response = await client.post("/api/gallery/people/bulk-delete/", {
+    cluster_ids: clusterIds,
+  });
+  return response.data;
+}

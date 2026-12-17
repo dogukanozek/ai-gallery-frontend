@@ -4,6 +4,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import {
+  bulkDeletePeople,
+  deletePerson,
   fetchPeople,
   mergePeople,
   reclusterPeople,
@@ -47,6 +49,28 @@ export function useReclusterPeople() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload = {}) => reclusterPeople(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["people"] });
+      queryClient.invalidateQueries({ queryKey: ["photos"] });
+    },
+  });
+}
+
+export function useDeletePerson() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (clusterId) => deletePerson(clusterId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["people"] });
+      queryClient.invalidateQueries({ queryKey: ["photos"] });
+    },
+  });
+}
+
+export function useBulkDeletePeople() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (clusterIds) => bulkDeletePeople(clusterIds),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["people"] });
       queryClient.invalidateQueries({ queryKey: ["photos"] });

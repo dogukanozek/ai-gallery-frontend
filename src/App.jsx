@@ -68,11 +68,6 @@ export function App() {
           <GalleryPage
             searchQuery={searchQuery}
             searchMode={searchMode}
-            onToggleSearchMode={() =>
-              setSearchMode((prev) =>
-                prev === "keyword" ? "semantic" : "keyword"
-              )
-            }
             activeAlbum={activeAlbum}
             selectedPersons={selectedPersons}
             onClearAlbum={() => setActiveAlbum(null)}
@@ -80,8 +75,6 @@ export function App() {
               setSelectedPersons((prev) => prev.filter((p) => p.id !== personId))
             }
             onClearPersons={() => setSelectedPersons([])}
-            onGoPeople={() => setActivePage("people")}
-            onGoSimilar={() => setActivePage("similar")}
             onGoImport={() => setActivePage("import")}
             onSyncFolders={() => triggerLibraryScan.mutate()}
             isSyncing={
@@ -114,7 +107,6 @@ export function App() {
           }
         }}
         onGoHome={() => handleSelectPage("gallery")}
-        onNavigateImport={() => setActivePage("import")}
       />
       <div className="app-body">
         <Sidebar

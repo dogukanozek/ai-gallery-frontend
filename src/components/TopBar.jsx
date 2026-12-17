@@ -9,7 +9,6 @@ export function TopBar({
   onSearchModeChange,
   onSearchChange,
   onGoHome,
-  onNavigateImport,
 }) {
   const { data, isLoading, isError } = healthQuery;
   const isOffline = !isLoading && (isError || data?.status !== "ok");
@@ -101,13 +100,6 @@ export function TopBar({
           </span>
         )}
 
-        <button
-          type="button"
-          className="secondary-btn"
-          onClick={onNavigateImport}
-        >
-          + Add Photos
-        </button>
         <button
           type="button"
           className="primary-btn"
