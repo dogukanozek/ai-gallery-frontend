@@ -41,9 +41,7 @@ export function GalleryPage({
   const [dateTo, setDateTo] = useState("");
   const [faceFilterMode, setFaceFilterMode] = useState("any"); // any | exact | min3
   const [exactFaceCount, setExactFaceCount] = useState("");
-  const [orientation, setOrientation] = useState("");
   const [folder, setFolder] = useState("");
-  const [camera, setCamera] = useState("");
   const [sortOrder, setSortOrder] = useState("newest");
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -75,9 +73,7 @@ export function GalleryPage({
       dateTo,
       faceCount: computedFaceCount,
       minFaces: computedMinFaces,
-      orientation,
       folder,
-      camera,
       sort: sortOrder,
     }),
     [
@@ -93,9 +89,7 @@ export function GalleryPage({
       dateTo,
       computedFaceCount,
       computedMinFaces,
-      orientation,
       folder,
-      camera,
       sortOrder,
     ]
   );
@@ -225,17 +219,13 @@ export function GalleryPage({
     setDateTo("");
     setFaceFilterMode("any");
     setExactFaceCount("");
-    setOrientation("");
     setFolder("");
-    setCamera("");
   };
 
   const detailedFilterCount = [
     Boolean(dateFrom || dateTo),
     faceFilterMode !== "any",
-    Boolean(orientation),
     Boolean(folder),
-    Boolean(camera),
   ].filter(Boolean).length;
 
   const activePhoto =
@@ -256,7 +246,6 @@ export function GalleryPage({
   const filterOptions = filterOptionsQuery.data || {};
   const availableYears = filterOptions.years || [];
   const availableFolders = filterOptions.folders || [];
-  const availableCameras = filterOptions.cameras || [];
 
   return (
     <section className="gallery-page">
@@ -521,30 +510,7 @@ export function GalleryPage({
             </div>
 
             <div className="filter-group">
-              <div className="filter-group-label">Orientation</div>
-              <div className="filter-chip-row">
-                {[
-                  { id: "", label: "All" },
-                  { id: "landscape", label: "Landscape" },
-                  { id: "portrait", label: "Portrait" },
-                  { id: "square", label: "Square" },
-                ].map((opt) => (
-                  <button
-                    key={opt.id || "all"}
-                    type="button"
-                    className={`mini-chip ${
-                      orientation === opt.id ? "mini-chip-active" : ""
-                    }`}
-                    onClick={() => setOrientation(opt.id)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="filter-group">
-              <div className="filter-group-label">Folder & Camera</div>
+              <div className="filter-group-label">Folder</div>
               <div className="filter-select-stack">
                 <select
                   className="select-input"
@@ -556,19 +522,6 @@ export function GalleryPage({
                   {availableFolders.map((item) => (
                     <option key={item.folder} value={item.folder}>
                       {item.folder} ({item.count})
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="select-input"
-                  value={camera}
-                  onChange={(e) => setCamera(e.target.value)}
-                  aria-label="Filter by camera"
-                >
-                  <option value="">All Cameras</option>
-                  {availableCameras.map((item) => (
-                    <option key={item.camera} value={item.camera}>
-                      {item.camera} ({item.count})
                     </option>
                   ))}
                 </select>
