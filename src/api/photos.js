@@ -131,3 +131,13 @@ export async function fetchAIStatus(client = apiClient) {
   const response = await client.get("/api/gallery/ai-status/");
   return response.data;
 }
+
+export async function fetchLibraryScanStatus(client = apiClient) {
+  const response = await client.get("/api/gallery/library/status/");
+  return response.data;
+}
+
+export async function triggerLibraryScan(client = apiClient) {
+  const response = await client.post("/api/gallery/library/scan/");
+  return response.data;
+}

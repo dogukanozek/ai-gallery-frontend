@@ -8,11 +8,13 @@ import {
   bulkDeletePhotos,
   bulkFavoritePhotos,
   fetchAIStatus,
+  fetchLibraryScanStatus,
   fetchPhotos,
   fetchSimilarFrames,
   reprocessPhotos,
   semanticSearchPhotos,
   togglePhotoFavorite,
+  triggerLibraryScan,
 } from "../api/photos";
 
 export function useInfinitePhotos(filters = {}) {
@@ -99,6 +101,29 @@ export function useAIStatus() {
       const active =
         (data.pending || 0) + (data.processing || 0) + (data.media_pending || 0);
       return active > 0 ? 2500 : false;
+    },
+  });
+}
+
+export function useLibraryScanStatus() {
+  return useQuery({
+    queryKey: ["gallery", "library-status"],
+    queryFn: () => fetchLibraryScanStatus(),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === "scanning" ? 2000 : 15000;
+    },
+  });
+}
+
+export function useTriggerLibraryScan() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => triggerLibraryScan(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["gallery", "library-status"] });
+      queryClient.invalidateQueries({ queryKey: ["gallery", "ai-status"] });
+      queryClient.invalidateQueries({ queryKey: ["photos"] });
     },
   });
 }

@@ -10,7 +10,6 @@ import {
   useBulkDeletePhotos,
   useBulkFavoritePhotos,
   useInfinitePhotos,
-  useReprocessPhotos,
   useTogglePhotoFavorite,
 } from "../hooks/usePhotos";
 
@@ -26,12 +25,13 @@ export function GalleryPage({
   onGoPeople,
   onGoSimilar,
   onGoImport,
+  onSyncFolders,
+  isSyncing = false,
 }) {
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [hasTextOnly, setHasTextOnly] = useState(false);
   const [hasFacesOnly, setHasFacesOnly] = useState(false);
   const [ocrQuery, setOcrQuery] = useState("");
-  const [aiStatusFilter, setAiStatusFilter] = useState("");
   const [sortOrder, setSortOrder] = useState("newest");
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -52,7 +52,6 @@ export function GalleryPage({
       search: searchMode === "keyword" ? searchQuery : "",
       semanticQuery: isSemanticActive ? searchQuery : "",
       album: activeAlbum?.id || null,
-      aiStatus: aiStatusFilter || null,
       hasText: hasTextOnly ? true : null,
       hasFaces: hasFacesOnly ? true : null,
       ocrQuery,
@@ -65,7 +64,6 @@ export function GalleryPage({
       isSemanticActive,
       searchQuery,
       activeAlbum?.id,
-      aiStatusFilter,
       hasTextOnly,
       hasFacesOnly,
       ocrQuery,
@@ -80,7 +78,6 @@ export function GalleryPage({
   const toggleFavorite = useTogglePhotoFavorite();
   const bulkFavorite = useBulkFavoritePhotos();
   const bulkDelete = useBulkDeletePhotos();
-  const reprocessPhotos = useReprocessPhotos();
 
   const aiStats = aiStatusQuery.data;
   const activeBackgroundCount =
@@ -142,7 +139,7 @@ export function GalleryPage({
   const handleBulkDelete = async () => {
     const ids = Array.from(selectedIds);
     if (!ids.length) return;
-    if (!window.confirm(`Delete ${ids.length} selected photo(s) permanently?`)) {
+    if (!window.confirm(`Remove ${ids.length} selected photo(s) from the gallery?`)) {
       return;
     }
     await bulkDelete.mutateAsync(ids);
@@ -160,6 +157,15 @@ export function GalleryPage({
     activePhotoIndex !== null ? photos[activePhotoIndex] || null : null;
 
   const isBusy = bulkFavorite.isPending || bulkDelete.isPending;
+  const hasActiveFilters = Boolean(
+    searchQuery ||
+      favoriteOnly ||
+      hasTextOnly ||
+      hasFacesOnly ||
+      ocrQuery ||
+      selectedPersons.length > 0 ||
+      activeAlbum
+  );
 
   return (
     <section className="gallery-page">
@@ -214,55 +220,13 @@ export function GalleryPage({
         </div>
       </div>
 
-      <div className="ai-filter-bar" aria-label="AI filters">
-        <span className="ai-filter-label">AI Pipeline:</span>
-        <select
-          className="select-input"
-          value={aiStatusFilter}
-          onChange={(e) => setAiStatusFilter(e.target.value)}
-          aria-label="Filter by AI status"
-        >
-          <option value="">All AI Statuses</option>
-          <option value="COMPLETED">AI Completed</option>
-          <option value="PROCESSING">AI Processing</option>
-          <option value="PENDING">AI Pending</option>
-          <option value="FAILED">AI Failed</option>
-        </select>
-
-        <button
-          type="button"
-          className="secondary-btn"
-          disabled={reprocessPhotos.isPending}
-          onClick={() => reprocessPhotos.mutate({})}
-          title="Re-queue pending or failed photos for AI processing"
-        >
-          {reprocessPhotos.isPending ? "Queueing..." : "Reprocess Pending/Failed"}
-        </button>
-
-        <button
-          type="button"
-          className="secondary-btn"
-          disabled={reprocessPhotos.isPending}
-          onClick={() => {
-            if (
-              window.confirm(
-                "Re-run AI analysis (OCR, faces, embeddings) for all photos in the library?"
-              )
-            ) {
-              reprocessPhotos.mutate({ all: true });
-            }
-          }}
-          title="Re-queue all photos in the library for AI processing"
-        >
-          Reprocess All
-        </button>
-
+      <div className="filter-bar" aria-label="Smart filters">
         <button
           type="button"
           className={`secondary-btn ${hasTextOnly ? "btn-active" : ""}`}
           onClick={() => setHasTextOnly((prev) => !prev)}
         >
-          {hasTextOnly ? "T Has Text Only" : "Has Text"}
+          {hasTextOnly ? "With Text ✓" : "With Text"}
         </button>
 
         <button
@@ -270,16 +234,16 @@ export function GalleryPage({
           className={`secondary-btn ${hasFacesOnly ? "btn-active" : ""}`}
           onClick={() => setHasFacesOnly((prev) => !prev)}
         >
-          {hasFacesOnly ? "☺ Has Faces Only" : "Has Faces"}
+          {hasFacesOnly ? "With People ✓" : "With People"}
         </button>
 
         <input
           type="search"
           className="text-input ocr-search-input"
-          placeholder="Search inside OCR text..."
+          placeholder="Find text in photos..."
           value={ocrQuery}
           onChange={(e) => setOcrQuery(e.target.value)}
-          aria-label="Search OCR text"
+          aria-label="Find text in photos"
         />
 
         <button
@@ -290,7 +254,7 @@ export function GalleryPage({
           onClick={onGoPeople}
         >
           {selectedPersons.length > 0
-            ? `People Together (${selectedPersons.length})`
+            ? `People (${selectedPersons.length})`
             : "Filter by People"}
         </button>
 
@@ -324,6 +288,7 @@ export function GalleryPage({
             Clear People
           </button>
         )}
+
         <button
           type="button"
           className={`secondary-btn ${
@@ -331,7 +296,7 @@ export function GalleryPage({
           }`}
           onClick={onToggleSearchMode}
         >
-          {searchMode === "semantic" ? "Semantic AI: ON" : "Semantic AI"}
+          {searchMode === "semantic" ? "Visual AI: On" : "Visual AI"}
         </button>
 
         <button
@@ -339,12 +304,15 @@ export function GalleryPage({
           className="secondary-btn"
           onClick={onGoSimilar}
         >
-          Clean Similar Frames
+          Similar Shots
         </button>
 
         {activeBackgroundCount > 0 && (
-          <span className="ai-live-badge" title="Processing asynchronously in background workers">
-            Processing {aiStats?.completed || 0}/{aiStats?.total || 0} ({activeBackgroundCount} queued)
+          <span
+            className="ai-live-badge"
+            title="Organizing faces and readable text in the background"
+          >
+            Indexing {aiStats?.completed || 0} / {aiStats?.total || 0}
           </span>
         )}
       </div>
@@ -361,31 +329,41 @@ export function GalleryPage({
       />
 
       {activeQuery.isLoading && (
-        <div className="empty-state-card">Loading photos...</div>
+        <div className="empty-state-card">Loading your photos...</div>
       )}
 
       {activeQuery.isError && (
         <div className="empty-state-card text-error">
-          Failed to load photos: {activeQuery.error?.message || "Unknown error"}
+          Could not load photos: {activeQuery.error?.message || "Unknown error"}
         </div>
       )}
 
       {!activeQuery.isLoading && !activeQuery.isError && photos.length === 0 && (
         <div className="empty-state-card">
-          <h2>No Photos Found</h2>
+          <h2>{hasActiveFilters ? "No Matching Photos" : "Your Library Is Empty"}</h2>
           <p>
-            {searchQuery || favoriteOnly || activeAlbum
+            {hasActiveFilters
               ? "Try clearing your active search or filters."
-              : "Import photos or folders from your computer to get started."}
+              : "Scan your computer's standard photo folders or add extra folders manually."}
           </p>
-          {!activeAlbum && !searchQuery && !favoriteOnly && (
-            <button
-              type="button"
-              className="primary-btn"
-              onClick={onGoImport}
-            >
-              Import from PC
-            </button>
+          {!hasActiveFilters && (
+            <div className="dev-actions-row">
+              <button
+                type="button"
+                className="primary-btn"
+                disabled={isSyncing}
+                onClick={onSyncFolders}
+              >
+                {isSyncing ? "Scanning Folders..." : "Scan Computer Folders"}
+              </button>
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={onGoImport}
+              >
+                Add Files Manually
+              </button>
+            </div>
           )}
         </div>
       )}

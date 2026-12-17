@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveMediaUrl } from "../api/photos";
 import { decodeBlurHashToDataUrl } from "../utils/blurhash";
 
-const GAP_PX = 10;
-const TARGET_TILE_WIDTH = 190;
-const HEADER_HEIGHT = 44;
+const GAP_PX = 12;
+const TARGET_TILE_WIDTH = 205;
+const HEADER_HEIGHT = 48;
 
 function PhotoTile({
   photo,
@@ -74,24 +74,13 @@ function PhotoTile({
       >
         {isSelected ? "✓" : ""}
       </button>
-      {photo.ai_status && photo.ai_status !== "COMPLETED" && (
-        <span
-          className={`tile-ai-dot tile-ai-${photo.ai_status.toLowerCase()}`}
-          title={
-            photo.ai_error
-              ? `AI ${photo.ai_status}: ${photo.ai_error}`
-              : `AI: ${photo.ai_status}`
-          }
-          aria-label={`AI status: ${photo.ai_status}`}
-        />
-      )}
       {photo.has_text && (
         <span
           className="tile-text-badge"
-          title="Contains detected text (OCR)"
+          title="Contains readable text"
           aria-label="Contains text"
         >
-          T
+          TEXT
         </span>
       )}
       {photo.is_favorite && (

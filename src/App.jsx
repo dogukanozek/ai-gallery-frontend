@@ -2,6 +2,11 @@ import { useState } from "react";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { useHealth } from "./hooks/useHealth";
+import {
+  useAIStatus,
+  useLibraryScanStatus,
+  useTriggerLibraryScan,
+} from "./hooks/usePhotos";
 import { AlbumsPage } from "./pages/AlbumsPage";
 import { GalleryPage } from "./pages/GalleryPage";
 import { ImportPage } from "./pages/ImportPage";
@@ -14,7 +19,11 @@ export function App() {
   const [searchMode, setSearchMode] = useState("keyword");
   const [activeAlbum, setActiveAlbum] = useState(null);
   const [selectedPersons, setSelectedPersons] = useState([]);
+
   const healthQuery = useHealth();
+  const aiStatusQuery = useAIStatus();
+  const libraryStatusQuery = useLibraryScanStatus();
+  const triggerLibraryScan = useTriggerLibraryScan();
 
   const handleSelectPage = (pageId) => {
     if (pageId === "gallery") {
@@ -45,7 +54,14 @@ export function App() {
       case "similar":
         return <SimilarFramesPage />;
       case "import":
-        return <ImportPage />;
+        return (
+          <ImportPage
+            healthQuery={healthQuery}
+            aiStatusQuery={aiStatusQuery}
+            libraryStatusQuery={libraryStatusQuery}
+            triggerLibraryScan={triggerLibraryScan}
+          />
+        );
       case "gallery":
       default:
         return (
@@ -67,6 +83,11 @@ export function App() {
             onGoPeople={() => setActivePage("people")}
             onGoSimilar={() => setActivePage("similar")}
             onGoImport={() => setActivePage("import")}
+            onSyncFolders={() => triggerLibraryScan.mutate()}
+            isSyncing={
+              triggerLibraryScan.isPending ||
+              libraryStatusQuery.data?.status === "scanning"
+            }
           />
         );
     }
@@ -76,6 +97,13 @@ export function App() {
     <div className="app-shell">
       <TopBar
         healthQuery={healthQuery}
+        aiStats={aiStatusQuery.data}
+        libraryStatus={libraryStatusQuery.data}
+        isSyncing={
+          triggerLibraryScan.isPending ||
+          libraryStatusQuery.data?.status === "scanning"
+        }
+        onSyncFolders={() => triggerLibraryScan.mutate()}
         searchQuery={searchQuery}
         searchMode={searchMode}
         onSearchModeChange={setSearchMode}
@@ -85,13 +113,15 @@ export function App() {
             setActivePage("gallery");
           }
         }}
+        onGoHome={() => handleSelectPage("gallery")}
         onNavigateImport={() => setActivePage("import")}
       />
       <div className="app-body">
         <Sidebar
           activePage={activePage}
           onSelectPage={handleSelectPage}
-          healthData={healthQuery.data}
+          aiStats={aiStatusQuery.data}
+          libraryStatus={libraryStatusQuery.data}
         />
         <main className="main-content">{renderPage()}</main>
       </div>

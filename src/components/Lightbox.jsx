@@ -138,7 +138,7 @@ export function Lightbox({
                 <dd>{photo.original_filename}</dd>
               </div>
               <div className="exif-row">
-                <dt>Source Path</dt>
+                <dt>Folder</dt>
                 <dd>{photo.relative_source_path || "—"}</dd>
               </div>
               <div className="exif-row">
@@ -146,7 +146,7 @@ export function Lightbox({
                 <dd>
                   {photo.width && photo.height
                     ? `${photo.width} × ${photo.height}`
-                    : "Pending"}
+                    : "Processing..."}
                 </dd>
               </div>
               <div className="exif-row">
@@ -154,20 +154,16 @@ export function Lightbox({
                 <dd>{formatBytes(photo.file_size)}</dd>
               </div>
               <div className="exif-row">
-                <dt>Date</dt>
+                <dt>Taken</dt>
                 <dd>
                   {photo.display_date
                     ? new Date(photo.display_date).toLocaleString()
                     : "—"}
                 </dd>
               </div>
-              <div className="exif-row">
-                <dt>AI Status</dt>
-                <dd>{photo.ai_status || "PENDING"}</dd>
-              </div>
-              {photo.ai_error && (
+              {photo.ai_status === "FAILED" && photo.ai_error && (
                 <div className="exif-row">
-                  <dt>AI Error</dt>
+                  <dt>Analysis Notice</dt>
                   <dd className="text-error">{photo.ai_error}</dd>
                 </div>
               )}
