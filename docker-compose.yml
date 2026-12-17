@@ -5,7 +5,8 @@ services:
       target: dev
     container_name: ai_gallery_frontend
     env_file:
-      - .env
+      - path: .env
+        required: false
     ports:
       - "${VITE_DEV_PORT:-5173}:${VITE_DEV_PORT:-5173}"
     volumes:
