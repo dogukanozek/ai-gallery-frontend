@@ -322,14 +322,6 @@ export function Lightbox({
                   <dd>{photo.vlm_answer}</dd>
                 </div>
               )}
-              <div className="exif-row">
-                <dt>Visual AI (Temp)</dt>
-                <dd>
-                  {photo.has_semantic
-                    ? photo.semantic_preview || "Indexed (768-d)"
-                    : "Not indexed"}
-                </dd>
-              </div>
               {photo.similarity != null && (
                 <div className="exif-row">
                   <dt>Match Score</dt>
