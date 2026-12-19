@@ -9,22 +9,25 @@ import {
   bulkFavoritePhotos,
   fetchAIStatus,
   fetchFilterOptions,
+  fetchHybridSearchSession,
   fetchLibraryScanStatus,
   fetchPhotos,
   fetchSimilarFrames,
+  hybridSearchPhotos,
   reprocessPhotos,
   semanticSearchPhotos,
   togglePhotoFavorite,
   triggerLibraryScan,
 } from "../api/photos";
 
-export function useInfinitePhotos(filters = {}) {
+export function useInfinitePhotos(filters = {}, { enabled = true } = {}) {
   return useInfiniteQuery({
     queryKey: ["photos", filters],
     queryFn: ({ pageParam }) =>
       fetchPhotos({ ...filters, cursor: pageParam || null }),
     initialPageParam: null,
     getNextPageParam: (lastPage) => lastPage.nextCursor || undefined,
+    enabled,
   });
 }
 
@@ -81,6 +84,29 @@ export function useSemanticSearch(query, enabled = true) {
     queryKey: ["photos", "semantic", trimmed],
     queryFn: () => semanticSearchPhotos({ query: trimmed }),
     enabled: Boolean(enabled && trimmed.length >= 2),
+  });
+}
+
+export function useHybridSearch(params, enabled = false) {
+  const trimmed = (params?.query || "").trim();
+  return useQuery({
+    queryKey: ["photos", "hybrid", { ...params, query: trimmed }],
+    queryFn: () => hybridSearchPhotos({ ...params, query: trimmed }),
+    enabled: Boolean(enabled && trimmed.length >= 2),
+    staleTime: 15000,
+  });
+}
+
+export function useHybridSearchSession(sessionId, enabled = false) {
+  return useQuery({
+    queryKey: ["photos", "hybrid-session", sessionId],
+    queryFn: () => fetchHybridSearchSession(sessionId),
+    enabled: Boolean(enabled && sessionId),
+    refetchInterval: (query) => {
+      const st = query.state.data?.status;
+      if (st === "completed" || st === "failed") return false;
+      return 1200;
+    },
   });
 }
 

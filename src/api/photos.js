@@ -125,12 +125,46 @@ export async function reprocessPhotos(payload = {}, client = apiClient) {
 
 
 export async function semanticSearchPhotos(
-  { query, limit = 40, minSimilarity = 0.12 },
+  { query, limit = 40, minSimilarity = 0.09 },
   client = apiClient
 ) {
   const response = await client.get("/api/gallery/photos/semantic-search/", {
     params: { q: query, limit, min_similarity: minSimilarity },
   });
+  return response.data;
+}
+
+export async function hybridSearchPhotos(
+  {
+    query,
+    deepVlm = false,
+    limit = 30,
+    favorite = null,
+    album = null,
+    hasText = null,
+    hasFaces = null,
+    persons = [],
+    dateFrom = "",
+    dateTo = "",
+    folder = "",
+  },
+  client = apiClient
+) {
+  const params = { q: query, limit, deep_vlm: deepVlm ? "true" : "false" };
+  if (favorite !== null && favorite !== undefined) params.favorite = favorite ? "true" : "false";
+  if (album) params.album = album;
+  if (hasText !== null && hasText !== undefined) params.has_text = hasText ? "true" : "false";
+  if (hasFaces !== null && hasFaces !== undefined) params.has_faces = hasFaces ? "true" : "false";
+  if (persons && persons.length > 0) params.persons = persons.join(",");
+  if (dateFrom) params.date_from = dateFrom;
+  if (dateTo) params.date_to = dateTo;
+  if (folder) params.folder = folder;
+  const response = await client.get("/api/gallery/photos/hybrid-search/", { params });
+  return response.data;
+}
+
+export async function fetchHybridSearchSession(sessionId, client = apiClient) {
+  const response = await client.get(`/api/gallery/photos/hybrid-search/${sessionId}/`);
   return response.data;
 }
 

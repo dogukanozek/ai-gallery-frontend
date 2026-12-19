@@ -10,6 +10,8 @@ import {
   useBulkDeletePhotos,
   useBulkFavoritePhotos,
   useFilterOptions,
+  useHybridSearch,
+  useHybridSearchSession,
   useInfinitePhotos,
   useTogglePhotoFavorite,
 } from "../hooks/usePhotos";
@@ -51,6 +53,7 @@ export function GalleryPage({
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [activePhotoIndex, setActivePhotoIndex] = useState(null);
   const [showAlbumModal, setShowAlbumModal] = useState(false);
+  const [deepVlmRequested, setDeepVlmRequested] = useState(false);
 
   const selectedPersonIds = useMemo(
     () => selectedPersons.map((p) => p.id),
@@ -59,6 +62,10 @@ export function GalleryPage({
 
   const isSemanticActive =
     searchMode === "semantic" && (searchQuery || "").trim().length >= 2;
+
+  useEffect(() => {
+    setDeepVlmRequested(false);
+  }, [searchQuery, searchMode]);
 
   const computedFaceCount =
     faceFilterMode === "exact" && exactFaceCount !== "" ? exactFaceCount : null;
@@ -99,7 +106,27 @@ export function GalleryPage({
   );
 
   const queryClient = useQueryClient();
-  const photosQuery = useInfinitePhotos(filters);
+  const photosQuery = useInfinitePhotos(filters, { enabled: !isSemanticActive });
+  const hybridQuery = useHybridSearch(
+    {
+      query: searchQuery,
+      deepVlm: deepVlmRequested,
+      favorite: favoriteOnly ? true : null,
+      album: activeAlbum?.id || null,
+      hasText: textFilter,
+      hasFaces: hasFacesOnly ? true : null,
+      persons: selectedPersonIds,
+      dateFrom,
+      dateTo,
+      folder,
+    },
+    isSemanticActive
+  );
+  const vlmSessionId = hybridQuery.data?.vlm_session_id || null;
+  const hybridSessionQuery = useHybridSearchSession(
+    vlmSessionId,
+    Boolean(isSemanticActive && vlmSessionId)
+  );
   const filterOptionsQuery = useFilterOptions();
   const aiStatusQuery = useAIStatus();
   const toggleFavorite = useTogglePhotoFavorite();
@@ -122,10 +149,26 @@ export function GalleryPage({
     prevActiveCountRef.current = activeBackgroundCount;
   }, [activeBackgroundCount, queryClient]);
 
-  const photos = useMemo(
-    () => photosQuery.data?.pages?.flatMap((page) => page.results || []) || [],
-    [photosQuery.data]
-  );
+  const photos = useMemo(() => {
+    if (isSemanticActive) {
+      if (
+        hybridSessionQuery.data?.status === "completed" &&
+        Array.isArray(hybridSessionQuery.data.results)
+      ) {
+        return hybridSessionQuery.data.results;
+      }
+      return hybridQuery.data?.results || [];
+    }
+    return photosQuery.data?.pages?.flatMap((page) => page.results || []) || [];
+  }, [isSemanticActive, hybridSessionQuery.data, hybridQuery.data, photosQuery.data]);
+
+  const activeLoading = isSemanticActive ? hybridQuery.isLoading : photosQuery.isLoading;
+  const activeError = isSemanticActive ? hybridQuery.isError : photosQuery.isError;
+  const activeErrorObj = isSemanticActive ? hybridQuery.error : photosQuery.error;
+  const vlmSessionStatus =
+    hybridSessionQuery.data?.status || hybridQuery.data?.vlm_status || "idle";
+  const vlmSummaryAnswer =
+    hybridSessionQuery.data?.vlm_answer || hybridQuery.data?.vlm_answer || null;
 
   useEffect(() => {
     setSelectedIds(new Set());
@@ -689,17 +732,67 @@ export function GalleryPage({
         isBusy={isBusy}
       />
 
-      {photosQuery.isLoading && (
-        <div className="empty-state-card">Loading your photos...</div>
-      )}
-
-      {photosQuery.isError && (
-        <div className="empty-state-card text-error">
-          Could not load photos: {photosQuery.error?.message || "Unknown error"}
+      {isSemanticActive && hybridQuery.data && (
+        <div
+          className="person-filter-banner"
+          style={{ justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <span className="person-filter-label">
+              {hybridQuery.data.intent === "EXACT_FILTER"
+                ? "Exact Filter"
+                : hybridQuery.data.intent === "VLM_REASONING"
+                ? "VLM Reasoning"
+                : "Hybrid RRF"}
+            </span>
+            <span className="person-filter-chip">
+              {photos.length} result{photos.length === 1 ? "" : "s"}
+            </span>
+            {hybridQuery.data.parsed?.date_from && (
+              <span className="person-filter-chip">
+                {hybridQuery.data.parsed.date_from} → {hybridQuery.data.parsed.date_to}
+              </span>
+            )}
+            {(hybridQuery.data.parsed?.person_names || []).map((name) => (
+              <span key={name} className="person-filter-chip">
+                {name}
+              </span>
+            ))}
+            {vlmSessionStatus === "pending" && (
+              <span className="person-filter-chip">VLM doğruluyor...</span>
+            )}
+            {vlmSessionStatus === "completed" && (
+              <span className="person-filter-chip">VLM Reranked</span>
+            )}
+            {vlmSummaryAnswer && (
+              <span className="person-filter-label">AI: {vlmSummaryAnswer}</span>
+            )}
+          </div>
+          {vlmSessionStatus === "idle" &&
+            hybridQuery.data.intent !== "EXACT_FILTER" &&
+            photos.length > 0 && (
+              <button
+                type="button"
+                className="secondary-btn person-mini-btn"
+                onClick={() => setDeepVlmRequested(true)}
+              >
+                Derin Ara (VLM)
+              </button>
+            )}
         </div>
       )}
 
-      {!photosQuery.isLoading && !photosQuery.isError && photos.length === 0 && (
+      {activeLoading && (
+        <div className="empty-state-card">Loading your photos...</div>
+      )}
+
+      {activeError && (
+        <div className="empty-state-card text-error">
+          Could not load photos: {activeErrorObj?.message || "Unknown error"}
+        </div>
+      )}
+
+      {!activeLoading && !activeError && photos.length === 0 && (
         <div className="empty-state-card">
           <h2>{hasActiveFilters ? "No Matching Photos" : "Your Library Is Empty"}</h2>
           <p>
@@ -750,9 +843,11 @@ export function GalleryPage({
           onToggleSelect={handleToggleSelect}
           onToggleSelectGroup={handleToggleSelectGroup}
           onOpenPhoto={handleOpenPhoto}
-          hasNextPage={Boolean(photosQuery.hasNextPage)}
-          isFetchingNextPage={photosQuery.isFetchingNextPage}
-          onLoadMore={() => photosQuery.fetchNextPage()}
+          hasNextPage={!isSemanticActive && Boolean(photosQuery.hasNextPage)}
+          isFetchingNextPage={!isSemanticActive && photosQuery.isFetchingNextPage}
+          onLoadMore={() => {
+            if (!isSemanticActive) photosQuery.fetchNextPage();
+          }}
         />
       )}
 

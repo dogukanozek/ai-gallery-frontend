@@ -303,6 +303,12 @@ export function Lightbox({
                 <dt>AI Description</dt>
                 <dd>{photo.ai_caption || "Pending..."}</dd>
               </div>
+              {photo.vlm_answer && (
+                <div className="exif-row">
+                  <dt>VLM Verify</dt>
+                  <dd>{photo.vlm_answer}</dd>
+                </div>
+              )}
               <div className="exif-row">
                 <dt>Visual AI (Temp)</dt>
                 <dd>
