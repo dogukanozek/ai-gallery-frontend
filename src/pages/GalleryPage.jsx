@@ -167,8 +167,6 @@ export function GalleryPage({
   const activeErrorObj = isSemanticActive ? hybridQuery.error : photosQuery.error;
   const vlmSessionStatus =
     hybridSessionQuery.data?.status || hybridQuery.data?.vlm_status || "idle";
-  const vlmSummaryAnswer =
-    hybridSessionQuery.data?.vlm_answer || hybridQuery.data?.vlm_answer || null;
 
   useEffect(() => {
     setSelectedIds(new Set());
@@ -738,13 +736,6 @@ export function GalleryPage({
           style={{ justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <span className="person-filter-label">
-              {hybridQuery.data.intent === "EXACT_FILTER"
-                ? "Exact Filter"
-                : hybridQuery.data.intent === "VLM_REASONING"
-                ? "VLM Reasoning"
-                : "Hybrid RRF"}
-            </span>
             <span className="person-filter-chip">
               {photos.length} result{photos.length === 1 ? "" : "s"}
             </span>
@@ -758,27 +749,26 @@ export function GalleryPage({
                 {name}
               </span>
             ))}
-            {vlmSessionStatus === "pending" && (
-              <span className="person-filter-chip">VLM doğruluyor...</span>
-            )}
-            {vlmSessionStatus === "completed" && (
-              <span className="person-filter-chip">VLM Reranked</span>
-            )}
-            {vlmSummaryAnswer && (
-              <span className="person-filter-label">AI: {vlmSummaryAnswer}</span>
-            )}
           </div>
-          {vlmSessionStatus === "idle" &&
-            hybridQuery.data.intent !== "EXACT_FILTER" &&
-            photos.length > 0 && (
+          {hybridQuery.data.intent !== "EXACT_FILTER" &&
+            photos.length > 0 &&
+            (vlmSessionStatus === "idle" ? (
               <button
                 type="button"
                 className="secondary-btn person-mini-btn"
                 onClick={() => setDeepVlmRequested(true)}
               >
-                Derin Ara (VLM)
+                Deep Search
               </button>
-            )}
+            ) : vlmSessionStatus === "pending" ? (
+              <button
+                type="button"
+                className="secondary-btn person-mini-btn"
+                disabled
+              >
+                Searching...
+              </button>
+            ) : null)}
         </div>
       )}
 
