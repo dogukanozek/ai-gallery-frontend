@@ -13,6 +13,17 @@ function formatBytes(bytes) {
   return `${value.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
 }
 
+function cleanOcrTextForDisplay(rawText) {
+  if (!rawText) return "";
+  return String(rawText)
+    .normalize("NFKC")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .filter((line) => line.length > 0 && /[\p{L}\p{N}]/u.test(line))
+    .join("\n");
+}
+
 export function Lightbox({
   photo,
   hasPrev,
@@ -25,10 +36,12 @@ export function Lightbox({
   const [isZoomed, setIsZoomed] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [copiedOcr, setCopiedOcr] = useState(false);
+  const [ocrExpanded, setOcrExpanded] = useState(false);
 
   useEffect(() => {
     setIsZoomed(false);
     setCopiedOcr(false);
+    setOcrExpanded(false);
   }, [photo?.id]);
 
   useEffect(() => {
@@ -355,25 +368,63 @@ export function Lightbox({
               )}
             </dl>
 
-            {photo.has_text && photo.ocr_text && (
-              <div className="ocr-section">
-                <div className="ocr-section-header">
-                  <h4>Extracted Text (OCR)</h4>
-                  <button
-                    type="button"
-                    className="secondary-btn ocr-copy-btn"
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(photo.ocr_text);
-                      setCopiedOcr(true);
-                      setTimeout(() => setCopiedOcr(false), 2000);
-                    }}
+            {photo.has_text && photo.ocr_text && (() => {
+              const formattedOcr = cleanOcrTextForDisplay(photo.ocr_text);
+              const ocrLines = formattedOcr ? formattedOcr.split("\n") : [];
+              const wordCount = formattedOcr
+                ? formattedOcr.split(/\s+/).filter(Boolean).length
+                : 0;
+              const isLongOcr = ocrLines.length > 6 || formattedOcr.length > 280;
+              const visibleOcr =
+                isLongOcr && !ocrExpanded
+                  ? `${ocrLines.slice(0, 6).join("\n").slice(0, 280)}${
+                      formattedOcr.length > 280 && ocrLines.length <= 6 ? "…" : ""
+                    }`
+                  : formattedOcr;
+
+              if (!formattedOcr) return null;
+
+              return (
+                <div className="ocr-section">
+                  <div className="ocr-section-header">
+                    <div>
+                      <h4>Extracted Text (OCR)</h4>
+                      <span className="ocr-meta">
+                        {ocrLines.length} line{ocrLines.length === 1 ? "" : "s"} ·{" "}
+                        {wordCount} word{wordCount === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="secondary-btn ocr-copy-btn"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(formattedOcr);
+                        setCopiedOcr(true);
+                        setTimeout(() => setCopiedOcr(false), 2000);
+                      }}
+                    >
+                      {copiedOcr ? "Copied!" : "Copy Text"}
+                    </button>
+                  </div>
+                  <div
+                    className={`ocr-text-box ${
+                      isLongOcr && !ocrExpanded ? "ocr-text-box-collapsed" : ""
+                    }`}
                   >
-                    {copiedOcr ? "Copied!" : "Copy Text"}
-                  </button>
+                    {visibleOcr}
+                  </div>
+                  {isLongOcr && (
+                    <button
+                      type="button"
+                      className="ocr-toggle-btn"
+                      onClick={() => setOcrExpanded((prev) => !prev)}
+                    >
+                      {ocrExpanded ? "Show less" : `Show all (${ocrLines.length} lines)`}
+                    </button>
+                  )}
                 </div>
-                <pre className="ocr-text-box">{photo.ocr_text}</pre>
-              </div>
-            )}
+              );
+            })()}
           </aside>
         )}
       </div>
