@@ -118,11 +118,12 @@ export function useSimilarFrames(threshold = 0.9) {
 }
 
 
-export function useAIStatus() {
+export function useAIStatus({ forcePoll = false } = {}) {
   return useQuery({
     queryKey: ["gallery", "ai-status"],
     queryFn: () => fetchAIStatus(),
     refetchInterval: (query) => {
+      if (forcePoll) return 2000;
       const data = query.state.data;
       if (!data) return false;
       const active =

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LibraryProgressBar } from "./components/LibraryProgressBar";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { useHealth } from "./hooks/useHealth";
@@ -24,9 +25,13 @@ export function App() {
   const [hasFacesOnly, setHasFacesOnly] = useState(false);
 
   const healthQuery = useHealth();
-  const aiStatusQuery = useAIStatus();
   const libraryStatusQuery = useLibraryScanStatus();
   const triggerLibraryScan = useTriggerLibraryScan();
+  const isSyncing =
+    triggerLibraryScan.isPending ||
+    libraryStatusQuery.data?.status === "scanning" ||
+    libraryStatusQuery.data?.status === "queued";
+  const aiStatusQuery = useAIStatus({ forcePoll: isSyncing });
 
   const handleSelectPage = (pageId) => {
     if (pageId === "gallery") {
@@ -83,10 +88,6 @@ export function App() {
       : activePage === "gallery" && activeAlbum
       ? "albums"
       : activePage;
-
-  const isSyncing =
-    triggerLibraryScan.isPending ||
-    libraryStatusQuery.data?.status === "scanning";
 
   const renderPage = () => {
     switch (activePage) {
@@ -166,7 +167,14 @@ export function App() {
           aiStats={aiStatusQuery.data}
           libraryStatus={libraryStatusQuery.data}
         />
-        <main className="main-content">{renderPage()}</main>
+        <main className="main-content">
+          <LibraryProgressBar
+            libraryStatus={libraryStatusQuery.data}
+            aiStats={aiStatusQuery.data}
+            isSyncing={isSyncing}
+          />
+          {renderPage()}
+        </main>
       </div>
     </div>
   );
