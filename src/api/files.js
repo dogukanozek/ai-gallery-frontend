@@ -9,12 +9,19 @@ export const SUPPORTED_IMAGE_EXTENSIONS = new Set([
   ".tiff",
 ]);
 
+export const SUPPORTED_IMAGE_ACCEPT = Array.from(SUPPORTED_IMAGE_EXTENSIONS).join(",");
+export const MAX_CLIENT_FILE_BYTES = 150 * 1024 * 1024;
+
 export function isSupportedImageFile(file) {
   if (!file?.name) return false;
   const dotIndex = file.name.lastIndexOf(".");
   if (dotIndex === -1) return false;
   const ext = file.name.slice(dotIndex).toLowerCase();
-  return SUPPORTED_IMAGE_EXTENSIONS.has(ext);
+  if (!SUPPORTED_IMAGE_EXTENSIONS.has(ext)) return false;
+  if (typeof file.size === "number" && (file.size <= 0 || file.size > MAX_CLIENT_FILE_BYTES)) {
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -56,18 +63,28 @@ function readEntryFile(fileEntry) {
 
 async function traverseEntry(entry, prefix = "") {
   if (entry.isFile) {
-    const file = await readEntryFile(entry);
-    if (!isSupportedImageFile(file)) return [];
-    const relativePath = prefix ? `${prefix}/${file.name}` : file.name;
-    return [{ file, relativePath }];
+    try {
+      const file = await readEntryFile(entry);
+      if (!isSupportedImageFile(file)) return [];
+      const relativePath = prefix ? `${prefix}/${file.name}` : file.name;
+      return [{ file, relativePath }];
+    } catch {
+      return [];
+    }
   }
   if (entry.isDirectory) {
-    const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
-    const entries = await readAllDirectoryEntries(entry.createReader());
-    const nested = await Promise.all(
-      entries.map((child) => traverseEntry(child, nextPrefix))
-    );
-    return nested.flat();
+    try {
+      const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
+      const entries = await readAllDirectoryEntries(entry.createReader());
+      const settled = await Promise.allSettled(
+        entries.map((child) => traverseEntry(child, nextPrefix))
+      );
+      return settled
+        .filter((r) => r.status === "fulfilled")
+        .flatMap((r) => r.value);
+    } catch {
+      return [];
+    }
   }
   return [];
 }
@@ -82,8 +99,10 @@ export async function collectFilesFromDrop(dataTransfer) {
     .filter(Boolean);
 
   if (entries.length > 0) {
-    const results = await Promise.all(entries.map((entry) => traverseEntry(entry)));
-    return results.flat();
+    const settled = await Promise.allSettled(entries.map((entry) => traverseEntry(entry)));
+    return settled
+      .filter((r) => r.status === "fulfilled")
+      .flatMap((r) => r.value);
   }
 
   return collectFilesFromInput(dataTransfer?.files);

@@ -10,6 +10,15 @@ export function resolveEnvValue(key, fallback) {
   return fallback;
 }
 
+export function resolvePositiveNumberEnv(key, fallback, min = 1) {
+  const raw = resolveEnvValue(key, fallback);
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < min) {
+    return fallback;
+  }
+  return parsed;
+}
+
 export function resolveApiBaseUrl(explicitBaseUrl) {
   if (explicitBaseUrl) {
     return explicitBaseUrl;
@@ -18,7 +27,7 @@ export function resolveApiBaseUrl(explicitBaseUrl) {
 }
 
 export function createApiClient(baseURL = resolveApiBaseUrl()) {
-  const timeout = Number(resolveEnvValue("VITE_API_TIMEOUT_MS", 15000));
+  const timeout = resolvePositiveNumberEnv("VITE_API_TIMEOUT_MS", 15000, 1000);
   const client = axios.create({
     baseURL,
     timeout,
@@ -30,12 +39,16 @@ export function createApiClient(baseURL = resolveApiBaseUrl()) {
   client.interceptors.response.use(
     (response) => response,
     (error) => {
+      const isCanceled = axios.isCancel(error) || error?.code === "ERR_CANCELED";
       const message =
         error.response?.data?.detail ||
         error.response?.data?.message ||
         error.message ||
         "Network request failed";
       const normalized = new Error(message);
+      normalized.name = error?.name || (isCanceled ? "CanceledError" : "Error");
+      normalized.code = error?.code ?? null;
+      normalized.isCanceled = isCanceled;
       normalized.status = error.response?.status ?? null;
       normalized.data = error.response?.data ?? null;
       return Promise.reject(normalized);

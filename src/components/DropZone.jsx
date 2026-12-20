@@ -1,7 +1,11 @@
 import { useRef, useState } from "react";
-import { collectFilesFromDrop, collectFilesFromInput } from "../api/files";
+import {
+  SUPPORTED_IMAGE_ACCEPT,
+  collectFilesFromDrop,
+  collectFilesFromInput,
+} from "../api/files";
 
-export function DropZone({ disabled, onFilesSelected }) {
+export function DropZone({ disabled, onFilesSelected, onError }) {
   const [isDragging, setIsDragging] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const fileInputRef = useRef(null);
@@ -9,25 +13,29 @@ export function DropZone({ disabled, onFilesSelected }) {
 
   const handleDragOver = (event) => {
     event.preventDefault();
-    if (!disabled) {
+    if (!disabled && !isScanning) {
       setIsDragging(true);
     }
   };
 
   const handleDragLeave = (event) => {
     event.preventDefault();
-    setIsDragging(false);
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      setIsDragging(false);
+    }
   };
 
   const handleDrop = async (event) => {
     event.preventDefault();
     setIsDragging(false);
-    if (disabled) return;
+    if (disabled || isScanning) return;
 
     setIsScanning(true);
     try {
       const items = await collectFilesFromDrop(event.dataTransfer);
       onFilesSelected(items);
+    } catch (err) {
+      onError?.(err?.message || "Failed reading dropped files or folders.");
     } finally {
       setIsScanning(false);
     }
@@ -55,8 +63,8 @@ export function DropZone({ disabled, onFilesSelected }) {
             : "Drag and drop photos or entire folders here"}
         </div>
         <p className="dropzone-subtitle">
-          Supports JPG, PNG, WebP, GIF, BMP, and TIFF. Duplicate files are
-          automatically skipped via SHA-256 before upload.
+          Supports JPG, PNG, WebP, GIF, BMP, and TIFF (up to 150 MB per file).
+          Duplicate files are automatically skipped via SHA-256.
         </p>
 
         <div className="dropzone-actions">
@@ -83,7 +91,7 @@ export function DropZone({ disabled, onFilesSelected }) {
         ref={fileInputRef}
         type="file"
         multiple
-        accept="image/*"
+        accept={SUPPORTED_IMAGE_ACCEPT}
         className="hidden-input"
         onChange={handleInputChange}
       />

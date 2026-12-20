@@ -1,20 +1,37 @@
-import { apiClient, resolveEnvValue } from "./client";
-import { computeFileSha256 } from "./hash";
+import { apiClient, resolvePositiveNumberEnv } from "./client";
+import { computeFileSha256, isSubtleCryptoAvailable } from "./hash";
 
-const HASH_CHECK_BATCH_SIZE = Number(
-  resolveEnvValue("VITE_HASH_CHECK_BATCH_SIZE", 200)
+const HASH_CHECK_BATCH_SIZE = resolvePositiveNumberEnv(
+  "VITE_HASH_CHECK_BATCH_SIZE",
+  200,
+  1
 );
-const DEFAULT_CONCURRENCY = Number(
-  resolveEnvValue("VITE_UPLOAD_CONCURRENCY", 3)
+const DEFAULT_CONCURRENCY = resolvePositiveNumberEnv(
+  "VITE_UPLOAD_CONCURRENCY",
+  3,
+  1
 );
-const DEFAULT_BATCH_SIZE = Number(
-  resolveEnvValue("VITE_UPLOAD_BATCH_SIZE", 8)
+const DEFAULT_BATCH_SIZE = resolvePositiveNumberEnv(
+  "VITE_UPLOAD_BATCH_SIZE",
+  8,
+  1
 );
 const DEFAULT_MAX_BATCH_BYTES =
-  Number(resolveEnvValue("VITE_UPLOAD_MAX_BATCH_MB", 40)) * 1024 * 1024;
-const UPLOAD_TIMEOUT_MS = Number(
-  resolveEnvValue("VITE_UPLOAD_TIMEOUT_MS", 120000)
+  resolvePositiveNumberEnv("VITE_UPLOAD_MAX_BATCH_MB", 40, 1) * 1024 * 1024;
+const UPLOAD_TIMEOUT_MS = resolvePositiveNumberEnv(
+  "VITE_UPLOAD_TIMEOUT_MS",
+  120000,
+  5000
 );
+
+function isAbortError(err, signal) {
+  return Boolean(
+    signal?.aborted ||
+      err?.isCanceled ||
+      err?.name === "CanceledError" ||
+      err?.code === "ERR_CANCELED"
+  );
+}
 
 /**
  * Append a Web File/Blob or a React Native { uri, name, type } descriptor to FormData.
@@ -25,15 +42,13 @@ function appendUploadItem(formData, item) {
   if (typeof Blob !== "undefined" && fileObj instanceof Blob) {
     formData.append("files", fileObj, fallbackName);
   } else {
-    // React Native FormData expects the { uri, name, type } descriptor directly
     formData.append("files", fileObj);
   }
   formData.append("relative_paths", item.relativePath || fallbackName);
 }
 
 /**
- * Group files into mini-batches bounded by both file count and total payload size
- * so HTTP overhead drops without risking oversized requests on web or mobile.
+ * Group files into mini-batches bounded by both file count and total payload size.
  */
 export function buildUploadBatches(
   items,
@@ -69,9 +84,6 @@ export function buildUploadBatches(
   return batches;
 }
 
-/**
- * Check which SHA-256 hashes already exist on the server.
- */
 export async function checkHashes(hashes, client = apiClient, signal = undefined) {
   const response = await client.post(
     "/api/gallery/check-hashes/",
@@ -81,9 +93,6 @@ export async function checkHashes(hashes, client = apiClient, signal = undefined
   return response.data;
 }
 
-/**
- * Upload a mini-batch of photo items ({ file, relativePath }) to POST /api/gallery/upload/.
- */
 export async function uploadPhotoBatch(
   batchItems,
   { client = apiClient, signal = undefined, onUploadProgress = undefined } = {}
@@ -102,18 +111,11 @@ export async function uploadPhotoBatch(
 }
 
 /**
- * Upload a single photo item (convenience wrapper over uploadPhotoBatch).
- */
-export async function uploadSinglePhoto(item, options = {}) {
-  return uploadPhotoBatch([item], options);
-}
-
-/**
  * Run the full import pipeline:
- * 1. Compute SHA-256 hashes client-side.
- * 2. Deduplicate against POST /api/gallery/check-hashes/.
+ * 1. Compute SHA-256 hashes client-side (skipped gracefully on plain HTTP LAN origins).
+ * 2. Deduplicate hashed items against POST /api/gallery/check-hashes/.
  * 3. Upload remaining files in size-and-count bounded mini-batches via a
- *    concurrency-limited queue (compatible with both Web and React Native).
+ *    concurrency-limited queue.
  */
 export async function runImportQueue(
   items,
@@ -137,11 +139,14 @@ export async function runImportQueue(
     logs: [],
   };
 
-  const emit = (extra = {}) => {
+  let lastEmitTs = 0;
+  const emit = (force = false) => {
+    const now = Date.now();
+    if (!force && now - lastEmitTs < 100) return;
+    lastEmitTs = now;
     onProgress({
       ...state,
       logs: [...state.logs],
-      ...extra,
     });
   };
 
@@ -155,56 +160,87 @@ export async function runImportQueue(
     }
   };
 
-  emit();
+  emit(true);
 
-  // Step 1: Compute SHA-256 hashes client-side
+  const canClientHash = isSubtleCryptoAvailable();
   const hashedItems = [];
-  for (const item of items) {
-    if (signal?.aborted) {
-      state.phase = "cancelled";
-      emit();
-      return state;
+  const unhashedItems = [];
+
+  if (canClientHash) {
+    for (const item of items) {
+      if (signal?.aborted) {
+        state.phase = "cancelled";
+        emit(true);
+        return state;
+      }
+      try {
+        const sha256 = item.sha256 || (await computeFileSha256(item.file));
+        if (sha256) {
+          hashedItems.push({ ...item, sha256 });
+        } else {
+          unhashedItems.push(item);
+        }
+      } catch (err) {
+        state.failed += 1;
+        pushLog({
+          status: "failed",
+          filename: item.relativePath || item.file?.name || "unknown",
+          message: err?.message || "SHA-256 computation failed",
+        });
+      }
+      state.hashed += 1;
+      emit(false);
     }
-    try {
-      const sha256 =
-        item.sha256 || (await computeFileSha256(item.file));
-      hashedItems.push({ ...item, sha256 });
-    } catch (err) {
-      state.failed += 1;
-      pushLog({
-        status: "failed",
-        filename: item.relativePath || item.file?.name || "unknown",
-        message: err?.message || "SHA-256 computation failed",
-      });
-    }
-    state.hashed += 1;
-    emit();
+  } else {
+    unhashedItems.push(...items);
+    state.hashed = items.length;
+    pushLog({
+      status: "skipped",
+      filename: "Pre-upload check",
+      message: "Non-HTTPS LAN context: deduplication will run on server.",
+    });
   }
 
   // Step 2: Check existing hashes in batches
   state.phase = "deduplicating";
-  emit();
+  emit(true);
 
   const existingSet = new Set();
   for (let i = 0; i < hashedItems.length; i += HASH_CHECK_BATCH_SIZE) {
     if (signal?.aborted) {
       state.phase = "cancelled";
-      emit();
+      emit(true);
       return state;
     }
     const batch = hashedItems.slice(i, i + HASH_CHECK_BATCH_SIZE);
-    const result = await checkHashes(
-      batch.map((b) => b.sha256),
-      client,
-      signal
-    );
-    for (const h of result.existing_hashes || []) {
-      existingSet.add(h);
+    try {
+      const result = await checkHashes(
+        batch.map((b) => b.sha256),
+        client,
+        signal
+      );
+      for (const h of result.existing_hashes || []) {
+        existingSet.add(h);
+      }
+    } catch (err) {
+      if (isAbortError(err, signal)) {
+        state.phase = "cancelled";
+        emit(true);
+        return state;
+      }
+      state.phase = "failed";
+      pushLog({
+        status: "failed",
+        filename: "Hash check",
+        message: err?.message || "Failed checking existing hashes on server",
+      });
+      emit(true);
+      return state;
     }
   }
 
   const seenInSelection = new Set();
-  const toUpload = [];
+  const toUpload = [...unhashedItems];
   for (const item of hashedItems) {
     if (existingSet.has(item.sha256) || seenInSelection.has(item.sha256)) {
       state.skipped += 1;
@@ -218,11 +254,11 @@ export async function runImportQueue(
       toUpload.push(item);
     }
   }
-  emit();
+  emit(true);
 
   // Step 3: Concurrency-limited mini-batch upload queue
   state.phase = "uploading";
-  emit();
+  emit(true);
 
   const batches = buildUploadBatches(toUpload, batchSize, maxBatchBytes);
   let cursor = 0;
@@ -236,7 +272,7 @@ export async function runImportQueue(
       const batch = batches[currentIndex];
 
       state.inProgress += batch.length;
-      emit();
+      emit(false);
 
       try {
         const result = await uploadPhotoBatch(batch, { client, signal });
@@ -266,7 +302,7 @@ export async function runImportQueue(
           });
         }
       } catch (err) {
-        if (signal?.aborted || err?.name === "CanceledError") {
+        if (isAbortError(err, signal)) {
           return;
         }
         state.failed += batch.length;
@@ -279,7 +315,7 @@ export async function runImportQueue(
         }
       } finally {
         state.inProgress = Math.max(0, state.inProgress - batch.length);
-        emit();
+        emit(false);
       }
     }
   };
@@ -289,6 +325,6 @@ export async function runImportQueue(
   }
 
   state.phase = signal?.aborted ? "cancelled" : "completed";
-  emit();
+  emit(true);
   return state;
 }

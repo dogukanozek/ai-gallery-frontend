@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { runImportQueue } from "../api/upload";
 import { DropZone } from "../components/DropZone";
 import { UploadProgress } from "../components/UploadProgress";
@@ -10,16 +11,25 @@ export function ImportPage({
   libraryStatusQuery,
   triggerLibraryScan,
 }) {
+  const queryClient = useQueryClient();
   const [progress, setProgress] = useState(null);
   const [notice, setNotice] = useState("");
   const abortControllerRef = useRef(null);
   const reprocessPhotos = useReprocessPhotos();
 
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
   const scanState = libraryStatusQuery?.data;
   const aiStats = aiStatusQuery?.data;
   const healthData = healthQuery?.data;
   const isScanning =
-    triggerLibraryScan?.isPending || scanState?.status === "scanning";
+    triggerLibraryScan?.isPending ||
+    scanState?.status === "scanning" ||
+    scanState?.status === "queued";
 
   const isRunning =
     progress?.phase === "hashing" ||
@@ -27,6 +37,7 @@ export function ImportPage({
     progress?.phase === "uploading";
 
   const handleFilesSelected = async (items) => {
+    if (abortControllerRef.current) return;
     setNotice("");
     if (!items || items.length === 0) {
       setNotice("No supported image files were found in your selection.");
@@ -37,12 +48,17 @@ export function ImportPage({
     abortControllerRef.current = controller;
 
     try {
-      await runImportQueue(items, {
+      const finalState = await runImportQueue(items, {
         signal: controller.signal,
         onProgress: (nextState) => setProgress(nextState),
       });
+      if (finalState?.uploaded > 0) {
+        queryClient.invalidateQueries({ queryKey: ["photos"] });
+        queryClient.invalidateQueries({ queryKey: ["gallery", "ai-status"] });
+        queryClient.invalidateQueries({ queryKey: ["gallery", "filter-options"] });
+      }
     } catch (err) {
-      if (err?.name !== "CanceledError" && !controller.signal.aborted) {
+      if (!err?.isCanceled && err?.name !== "CanceledError" && !controller.signal.aborted) {
         setNotice(err?.message || "Import failed unexpectedly.");
       }
     } finally {
@@ -95,6 +111,12 @@ export function ImportPage({
               {isScanning ? "Scanning..." : "Scan Folders Now"}
             </button>
           </div>
+
+          {triggerLibraryScan?.isError && (
+            <div className="notice-banner">
+              {triggerLibraryScan.error?.message || "Failed to start folder scan."}
+            </div>
+          )}
 
           <div className="roots-chip-list">
             {discoveredRoots.length > 0 ? (
@@ -149,7 +171,11 @@ export function ImportPage({
             </div>
           </div>
 
-          <DropZone disabled={isRunning} onFilesSelected={handleFilesSelected} />
+          <DropZone
+            disabled={isRunning}
+            onFilesSelected={handleFilesSelected}
+            onError={(msg) => setNotice(msg)}
+          />
 
           {notice && <div className="notice-banner">{notice}</div>}
 
@@ -189,6 +215,10 @@ export function ImportPage({
                 <strong>{aiStats?.media_pending ?? 0}</strong>
               </div>
               <div className="dev-kv-box">
+                <span>Media Failed</span>
+                <strong>{aiStats?.media_failed ?? 0}</strong>
+              </div>
+              <div className="dev-kv-box">
                 <span>AI Pending / Processing</span>
                 <strong>
                   {(aiStats?.pending ?? 0) + (aiStats?.processing ?? 0)}
@@ -202,7 +232,17 @@ export function ImportPage({
                 <span>AI Failed</span>
                 <strong>{aiStats?.failed ?? 0}</strong>
               </div>
+              <div className="dev-kv-box">
+                <span>Semantic Missing</span>
+                <strong>{aiStats?.semantic_missing ?? 0}</strong>
+              </div>
             </div>
+
+            {reprocessPhotos.isError && (
+              <div className="notice-banner">
+                {reprocessPhotos.error?.message || "Failed to queue reprocessing."}
+              </div>
+            )}
 
             <div className="dev-actions-row">
               <button

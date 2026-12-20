@@ -4,6 +4,7 @@ const PHASE_LABELS = {
   uploading: "Uploading new photos in mini-batches...",
   completed: "Import completed",
   cancelled: "Import cancelled",
+  failed: "Import failed",
 };
 
 export function UploadProgress({ progress, onCancel, onReset }) {
@@ -57,7 +58,14 @@ export function UploadProgress({ progress, onCancel, onReset }) {
         </div>
       </div>
 
-      <div className="progress-track" role="progressbar" aria-valuenow={percent}>
+      <div
+        className="progress-track"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        aria-label="Import progress"
+      >
         <div className="progress-fill" style={{ width: `${percent}%` }} />
       </div>
 
