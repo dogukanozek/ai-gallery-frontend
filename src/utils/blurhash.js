@@ -2,30 +2,40 @@ import { decode } from "blurhash";
 
 const BLURHASH_CACHE = new Map();
 const MAX_CACHE_SIZE = 1000;
+let sharedCanvas = null;
+
+function getSharedCanvas(width, height) {
+  if (typeof document === "undefined") return null;
+  if (!sharedCanvas) {
+    sharedCanvas = document.createElement("canvas");
+  }
+  if (sharedCanvas.width !== width) sharedCanvas.width = width;
+  if (sharedCanvas.height !== height) sharedCanvas.height = height;
+  return sharedCanvas;
+}
 
 /**
- * Decode a BlurHash string into a cached 32x32 PNG data URL for instant
- * perceptual placeholders while 300px WebP thumbnails stream over the network.
+ * Decode a BlurHash string into an LRU-cached PNG data URL using a single reused canvas.
  */
 export function decodeBlurHashToDataUrl(hash, width = 32, height = 32) {
   if (!hash || typeof hash !== "string" || hash.length < 6) {
     return null;
   }
 
-  const cached = BLURHASH_CACHE.get(hash);
+  const cacheKey = `${hash}:${width}x${height}`;
+  const cached = BLURHASH_CACHE.get(cacheKey);
   if (cached) {
+    // Refresh recency for true LRU eviction
+    BLURHASH_CACHE.delete(cacheKey);
+    BLURHASH_CACHE.set(cacheKey, cached);
     return cached;
   }
 
-  if (typeof document === "undefined") {
-    return null;
-  }
+  const canvas = getSharedCanvas(width, height);
+  if (!canvas) return null;
 
   try {
     const pixels = decode(hash, width, height);
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
 
@@ -38,7 +48,7 @@ export function decodeBlurHashToDataUrl(hash, width = 32, height = 32) {
       const oldestKey = BLURHASH_CACHE.keys().next().value;
       BLURHASH_CACHE.delete(oldestKey);
     }
-    BLURHASH_CACHE.set(hash, dataUrl);
+    BLURHASH_CACHE.set(cacheKey, dataUrl);
     return dataUrl;
   } catch {
     return null;

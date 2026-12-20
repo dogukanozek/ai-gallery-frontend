@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { LibraryProgressBar } from "./components/LibraryProgressBar";
 import { Sidebar } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
@@ -24,18 +25,44 @@ export function App() {
   const [textFilter, setTextFilter] = useState(null); // null | true | false
   const [hasFacesOnly, setHasFacesOnly] = useState(false);
 
+  const queryClient = useQueryClient();
   const healthQuery = useHealth();
   const libraryStatusQuery = useLibraryScanStatus();
   const triggerLibraryScan = useTriggerLibraryScan();
+  const scanStatus = libraryStatusQuery.data?.status;
   const isSyncing =
     triggerLibraryScan.isPending ||
-    libraryStatusQuery.data?.status === "scanning" ||
-    libraryStatusQuery.data?.status === "queued";
+    scanStatus === "scanning" ||
+    scanStatus === "queued";
   const aiStatusQuery = useAIStatus({ forcePoll: isSyncing });
+
+  const aiStats = aiStatusQuery.data;
+  const activeBackgroundCount =
+    (aiStats?.pending || 0) +
+    (aiStats?.processing || 0) +
+    (aiStats?.media_pending || 0);
+  const prevActiveCountRef = useRef(0);
+  const prevScanStatusRef = useRef(scanStatus);
+
+  useEffect(() => {
+    const aiFinished = prevActiveCountRef.current > 0 && activeBackgroundCount === 0;
+    const scanFinished =
+      (prevScanStatusRef.current === "scanning" || prevScanStatusRef.current === "queued") &&
+      scanStatus !== "scanning" &&
+      scanStatus !== "queued";
+    if (aiFinished || scanFinished) {
+      queryClient.invalidateQueries({ queryKey: ["photos"] });
+      queryClient.invalidateQueries({ queryKey: ["people"] });
+      queryClient.invalidateQueries({ queryKey: ["gallery", "filter-options"] });
+    }
+    prevActiveCountRef.current = activeBackgroundCount;
+    prevScanStatusRef.current = scanStatus;
+  }, [activeBackgroundCount, scanStatus, queryClient]);
 
   const handleSelectPage = (pageId) => {
     if (pageId === "gallery") {
       setActiveAlbum(null);
+      setSelectedPersons([]);
       setFavoriteOnly(false);
       setTextFilter(null);
       setHasFacesOnly(false);
@@ -44,6 +71,7 @@ export function App() {
     }
     if (pageId === "favorites") {
       setActiveAlbum(null);
+      setSelectedPersons([]);
       setFavoriteOnly(true);
       setTextFilter(null);
       setHasFacesOnly(false);
@@ -52,6 +80,7 @@ export function App() {
     }
     if (pageId === "documents") {
       setActiveAlbum(null);
+      setSelectedPersons([]);
       setFavoriteOnly(false);
       setTextFilter(true);
       setHasFacesOnly(false);
@@ -132,6 +161,7 @@ export function App() {
               setSelectedPersons((prev) => prev.filter((p) => p.id !== personId))
             }
             onClearPersons={() => setSelectedPersons([])}
+            onClearSearch={() => setSearchQuery("")}
             onGoImport={() => setActivePage("import")}
             onSyncFolders={() => triggerLibraryScan.mutate()}
             isSyncing={isSyncing}

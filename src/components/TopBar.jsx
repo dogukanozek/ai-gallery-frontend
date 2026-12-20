@@ -29,7 +29,10 @@ export function TopBar({
           role="button"
           tabIndex={0}
           onKeyDown={(e) => {
-            if (e.key === "Enter") onGoHome();
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onGoHome();
+            }
           }}
         >
           <span>AI</span>

@@ -1,12 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { resolveMediaUrl } from "../api/photos";
 import { AddToAlbumModal } from "../components/AddToAlbumModal";
 import { Lightbox } from "../components/Lightbox";
 import { SelectionToolbar } from "../components/SelectionToolbar";
 import { VirtualPhotoGrid } from "../components/VirtualPhotoGrid";
 import {
-  useAIStatus,
   useBulkDeletePhotos,
   useBulkFavoritePhotos,
   useFilterOptions,
@@ -15,6 +13,15 @@ import {
   useInfinitePhotos,
   useTogglePhotoFavorite,
 } from "../hooks/usePhotos";
+
+function useDebouncedValue(value, delayMs = 300) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(timer);
+  }, [value, delayMs]);
+  return debounced;
+}
 
 function toIsoDate(date) {
   const y = date.getFullYear();
@@ -38,6 +45,7 @@ export function GalleryPage({
   onClearAlbum,
   onRemovePerson,
   onClearPersons,
+  onClearSearch,
   onGoImport,
   onSyncFolders,
   isSyncing = false,
@@ -49,11 +57,14 @@ export function GalleryPage({
   const [exactFaceCount, setExactFaceCount] = useState("");
   const [folder, setFolder] = useState("");
   const [sortOrder, setSortOrder] = useState("newest");
-  const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
-  const [activePhotoIndex, setActivePhotoIndex] = useState(null);
+  const [activePhotoId, setActivePhotoId] = useState(null);
   const [showAlbumModal, setShowAlbumModal] = useState(false);
   const [deepVlmRequested, setDeepVlmRequested] = useState(false);
+  const [actionError, setActionError] = useState("");
+
+  const selectionMode = selectedIds.size > 0;
+  const debouncedQuery = useDebouncedValue(searchQuery, 300);
 
   const selectedPersonIds = useMemo(
     () => selectedPersons.map((p) => p.id),
@@ -61,11 +72,22 @@ export function GalleryPage({
   );
 
   const isSemanticActive =
-    searchMode === "semantic" && (searchQuery || "").trim().length >= 2;
+    searchMode === "semantic" && (debouncedQuery || "").trim().length >= 2;
 
   useEffect(() => {
     setDeepVlmRequested(false);
-  }, [searchQuery, searchMode]);
+  }, [
+    debouncedQuery,
+    searchMode,
+    favoriteOnly,
+    activeAlbum?.id,
+    textFilter,
+    hasFacesOnly,
+    selectedPersonIds.join(","),
+    dateFrom,
+    dateTo,
+    folder,
+  ]);
 
   const computedFaceCount =
     faceFilterMode === "exact" && exactFaceCount !== "" ? exactFaceCount : null;
@@ -74,8 +96,8 @@ export function GalleryPage({
   const filters = useMemo(
     () => ({
       favorite: favoriteOnly ? true : null,
-      search: searchMode === "keyword" ? searchQuery : "",
-      semanticQuery: isSemanticActive ? searchQuery : "",
+      search: searchMode === "keyword" ? debouncedQuery : "",
+      semanticQuery: isSemanticActive ? debouncedQuery : "",
       album: activeAlbum?.id || null,
       hasText: textFilter,
       hasFaces: hasFacesOnly ? true : null,
@@ -91,7 +113,7 @@ export function GalleryPage({
       favoriteOnly,
       searchMode,
       isSemanticActive,
-      searchQuery,
+      debouncedQuery,
       activeAlbum?.id,
       textFilter,
       hasFacesOnly,
@@ -105,11 +127,10 @@ export function GalleryPage({
     ]
   );
 
-  const queryClient = useQueryClient();
   const photosQuery = useInfinitePhotos(filters, { enabled: !isSemanticActive });
   const hybridQuery = useHybridSearch(
     {
-      query: searchQuery,
+      query: debouncedQuery,
       deepVlm: deepVlmRequested,
       favorite: favoriteOnly ? true : null,
       album: activeAlbum?.id || null,
@@ -128,26 +149,9 @@ export function GalleryPage({
     Boolean(isSemanticActive && vlmSessionId)
   );
   const filterOptionsQuery = useFilterOptions();
-  const aiStatusQuery = useAIStatus();
   const toggleFavorite = useTogglePhotoFavorite();
   const bulkFavorite = useBulkFavoritePhotos();
   const bulkDelete = useBulkDeletePhotos();
-
-  const aiStats = aiStatusQuery.data;
-  const activeBackgroundCount =
-    (aiStats?.pending || 0) +
-    (aiStats?.processing || 0) +
-    (aiStats?.media_pending || 0);
-  const prevActiveCountRef = useRef(0);
-
-  useEffect(() => {
-    if (prevActiveCountRef.current > 0 && activeBackgroundCount === 0) {
-      queryClient.invalidateQueries({ queryKey: ["photos"] });
-      queryClient.invalidateQueries({ queryKey: ["people"] });
-      queryClient.invalidateQueries({ queryKey: ["gallery", "filter-options"] });
-    }
-    prevActiveCountRef.current = activeBackgroundCount;
-  }, [activeBackgroundCount, queryClient]);
 
   const photos = useMemo(() => {
     if (isSemanticActive) {
@@ -165,16 +169,33 @@ export function GalleryPage({
   const activeLoading = isSemanticActive ? hybridQuery.isLoading : photosQuery.isLoading;
   const activeError = isSemanticActive ? hybridQuery.isError : photosQuery.isError;
   const activeErrorObj = isSemanticActive ? hybridQuery.error : photosQuery.error;
-  const vlmSessionStatus =
-    hybridSessionQuery.data?.status || hybridQuery.data?.vlm_status || "idle";
+  const vlmSessionStatus = hybridSessionQuery.isError
+    ? "failed"
+    : hybridSessionQuery.data?.status || hybridQuery.data?.vlm_status || "idle";
+
+  const filterKey = JSON.stringify({
+    searchMode,
+    debouncedQuery,
+    album: activeAlbum?.id || null,
+    favoriteOnly,
+    textFilter,
+    hasFacesOnly,
+    persons: selectedPersonIds,
+    dateFrom,
+    dateTo,
+    computedFaceCount,
+    computedMinFaces,
+    folder,
+    sortOrder,
+  });
 
   useEffect(() => {
     setSelectedIds(new Set());
-    setSelectionMode(false);
-    setActivePhotoIndex(null);
-  }, [activeAlbum?.id]);
+    setActivePhotoId(null);
+    setActionError("");
+  }, [filterKey]);
 
-  const handleToggleSelect = (photoId) => {
+  const handleToggleSelect = useCallback((photoId) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(photoId)) {
@@ -182,12 +203,11 @@ export function GalleryPage({
       } else {
         next.add(photoId);
       }
-      setSelectionMode(next.size > 0);
       return next;
     });
-  };
+  }, []);
 
-  const handleToggleSelectGroup = (photoIds) => {
+  const handleToggleSelectGroup = useCallback((photoIds) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
       const allSelected = photoIds.every((id) => next.has(id));
@@ -196,25 +216,27 @@ export function GalleryPage({
       } else {
         photoIds.forEach((id) => next.add(id));
       }
-      setSelectionMode(next.size > 0);
       return next;
     });
-  };
+  }, []);
 
-  const handleSelectAll = () => {
+  const handleSelectAll = useCallback(() => {
     setSelectedIds(new Set(photos.map((p) => p.id)));
-    setSelectionMode(true);
-  };
+  }, [photos]);
 
-  const handleClearSelection = () => {
+  const handleClearSelection = useCallback(() => {
     setSelectedIds(new Set());
-    setSelectionMode(false);
-  };
+  }, []);
 
   const handleBulkFavorite = async (isFavorite) => {
     const ids = Array.from(selectedIds);
     if (!ids.length) return;
-    await bulkFavorite.mutateAsync({ photoIds: ids, isFavorite });
+    setActionError("");
+    try {
+      await bulkFavorite.mutateAsync({ photoIds: ids, isFavorite });
+    } catch (err) {
+      setActionError(err?.message || "Failed updating favorites.");
+    }
   };
 
   const handleBulkDelete = async () => {
@@ -223,16 +245,22 @@ export function GalleryPage({
     if (!window.confirm(`Remove ${ids.length} selected photo(s) from the gallery?`)) {
       return;
     }
-    await bulkDelete.mutateAsync(ids);
-    handleClearSelection();
-  };
-
-  const handleOpenPhoto = (photo) => {
-    const index = photos.findIndex((p) => p.id === photo.id);
-    if (index !== -1) {
-      setActivePhotoIndex(index);
+    setActionError("");
+    try {
+      await bulkDelete.mutateAsync(ids);
+      handleClearSelection();
+    } catch (err) {
+      setActionError(err?.message || "Failed deleting selected photos.");
     }
   };
+
+  const handleOpenPhoto = useCallback((photo) => {
+    setActivePhotoId(photo.id);
+  }, []);
+
+  const handleLoadMore = useCallback(() => {
+    if (!isSemanticActive) photosQuery.fetchNextPage();
+  }, [isSemanticActive, photosQuery]);
 
   const applyDatePreset = (preset) => {
     const now = new Date();
@@ -286,10 +314,14 @@ export function GalleryPage({
     Boolean(dateFrom || dateTo),
     faceFilterMode !== "any",
     Boolean(folder),
+    textFilter !== null,
   ].filter(Boolean).length;
 
-  const activePhoto =
-    activePhotoIndex !== null ? photos[activePhotoIndex] || null : null;
+  const activePhotoIndex = useMemo(
+    () => (activePhotoId ? photos.findIndex((p) => p.id === activePhotoId) : -1),
+    [activePhotoId, photos]
+  );
+  const activePhoto = activePhotoIndex >= 0 ? photos[activePhotoIndex] : null;
 
   const isBusy = bulkFavorite.isPending || bulkDelete.isPending;
   const hasActiveFilters = Boolean(
@@ -768,7 +800,23 @@ export function GalleryPage({
               >
                 Searching...
               </button>
+            ) : vlmSessionStatus === "failed" ? (
+              <span className="text-error" role="alert">
+                Deep search failed
+              </span>
             ) : null)}
+        </div>
+      )}
+
+      {isSemanticActive && hybridQuery.data?.warning && (
+        <div className="notice-banner" role="status">
+          {hybridQuery.data.warning}
+        </div>
+      )}
+
+      {actionError && (
+        <div className="notice-banner text-error" role="alert">
+          {actionError}
         </div>
       )}
 
@@ -798,6 +846,7 @@ export function GalleryPage({
                 onResetQuickFilters();
                 resetDetailedFilters();
                 onClearPersons();
+                if (onClearSearch) onClearSearch();
                 if (activeAlbum) onClearAlbum();
               }}
             >
@@ -830,14 +879,13 @@ export function GalleryPage({
           photos={photos}
           selectedIds={selectedIds}
           selectionMode={selectionMode}
+          groupByDate={!isSemanticActive}
           onToggleSelect={handleToggleSelect}
           onToggleSelectGroup={handleToggleSelectGroup}
           onOpenPhoto={handleOpenPhoto}
           hasNextPage={!isSemanticActive && Boolean(photosQuery.hasNextPage)}
           isFetchingNextPage={!isSemanticActive && photosQuery.isFetchingNextPage}
-          onLoadMore={() => {
-            if (!isSemanticActive) photosQuery.fetchNextPage();
-          }}
+          onLoadMore={handleLoadMore}
         />
       )}
 
@@ -846,11 +894,15 @@ export function GalleryPage({
           photo={activePhoto}
           hasPrev={activePhotoIndex > 0}
           hasNext={activePhotoIndex < photos.length - 1}
-          onPrev={() => setActivePhotoIndex((i) => Math.max(0, i - 1))}
-          onNext={() =>
-            setActivePhotoIndex((i) => Math.min(photos.length - 1, i + 1))
-          }
-          onClose={() => setActivePhotoIndex(null)}
+          onPrev={() => {
+            if (activePhotoIndex > 0) setActivePhotoId(photos[activePhotoIndex - 1].id);
+          }}
+          onNext={() => {
+            if (activePhotoIndex < photos.length - 1) {
+              setActivePhotoId(photos[activePhotoIndex + 1].id);
+            }
+          }}
+          onClose={() => setActivePhotoId(null)}
           onToggleFavorite={(photo) =>
             toggleFavorite.mutate({
               photoId: photo.id,
@@ -863,7 +915,8 @@ export function GalleryPage({
       {showAlbumModal && (
         <AddToAlbumModal
           photoIds={Array.from(selectedIds)}
-          onClose={() => {
+          onClose={() => setShowAlbumModal(false)}
+          onSuccess={() => {
             setShowAlbumModal(false);
             handleClearSelection();
           }}

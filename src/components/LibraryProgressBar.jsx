@@ -6,14 +6,11 @@ export function LibraryProgressBar({ libraryStatus, aiStats, isSyncing }) {
   const completed = aiStats?.completed ?? 0;
   const mediaPending = aiStats?.media_pending ?? 0;
   const mediaFailed = aiStats?.media_failed ?? 0;
-  const pending = aiStats?.pending ?? 0;
-  const processing = aiStats?.processing ?? 0;
   const failed = aiStats?.failed ?? 0;
-  const totalFailed = failed + mediaFailed;
-  const remaining = Math.max(
-    0,
-    mediaPending + Math.max(0, pending - mediaFailed) + processing
-  );
+  // Avoid double-counting photos that are simultaneously pending/failed in both media and AI stages
+  const totalFailed = Math.max(failed, mediaFailed);
+  const doneCount = Math.min(total, completed + totalFailed);
+  const remaining = Math.max(0, total - doneCount);
 
   const isProcessing = remaining > 0;
   const hasFailures = totalFailed > 0;
@@ -25,7 +22,6 @@ export function LibraryProgressBar({ libraryStatus, aiStats, isSyncing }) {
   const filesSeen = libraryStatus?.files_seen ?? 0;
   const added = libraryStatus?.added ?? 0;
   const denominator = total > 0 ? total : 0;
-  const doneCount = Math.min(denominator, completed + totalFailed);
   const percent =
     denominator > 0
       ? Math.min(100, Math.round((doneCount / denominator) * 100))
@@ -79,7 +75,7 @@ export function LibraryProgressBar({ libraryStatus, aiStats, isSyncing }) {
               Media failed: <strong>{mediaFailed}</strong>
             </span>
           )}
-          {failed > 0 && (
+          {failed > 0 && failed !== mediaFailed && (
             <span className="library-progress-stat library-progress-stat-error">
               Failed: <strong>{failed}</strong>
             </span>

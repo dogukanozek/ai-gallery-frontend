@@ -78,9 +78,9 @@ export function buildPhotoQueryParams({
   return params;
 }
 
-export async function fetchPhotos(filters = {}, client = apiClient) {
+export async function fetchPhotos(filters = {}, client = apiClient, signal = undefined) {
   const params = buildPhotoQueryParams(filters);
-  const response = await client.get("/api/gallery/photos/", { params });
+  const response = await client.get("/api/gallery/photos/", { params, signal });
   return {
     ...response.data,
     nextCursor: extractCursorFromUrl(response.data?.next),
@@ -148,7 +148,8 @@ export async function hybridSearchPhotos(
     dateTo = "",
     folder = "",
   },
-  client = apiClient
+  client = apiClient,
+  signal = undefined
 ) {
   const params = { q: query, limit, deep_vlm: deepVlm ? "true" : "false" };
   if (favorite !== null && favorite !== undefined) params.favorite = favorite ? "true" : "false";
@@ -159,21 +160,28 @@ export async function hybridSearchPhotos(
   if (dateFrom) params.date_from = dateFrom;
   if (dateTo) params.date_to = dateTo;
   if (folder) params.folder = folder;
-  const response = await client.get("/api/gallery/photos/hybrid-search/", { params });
+  const response = await client.get("/api/gallery/photos/hybrid-search/", {
+    params,
+    signal,
+  });
   return response.data;
 }
 
-export async function fetchHybridSearchSession(sessionId, client = apiClient) {
-  const response = await client.get(`/api/gallery/photos/hybrid-search/${sessionId}/`);
+export async function fetchHybridSearchSession(sessionId, client = apiClient, signal = undefined) {
+  const response = await client.get(`/api/gallery/photos/hybrid-search/${sessionId}/`, {
+    signal,
+  });
   return response.data;
 }
 
 export async function fetchSimilarFrames(
   { threshold = 0.9 } = {},
-  client = apiClient
+  client = apiClient,
+  signal = undefined
 ) {
   const response = await client.get("/api/gallery/photos/similar/", {
     params: { threshold },
+    signal,
   });
   return response.data;
 }

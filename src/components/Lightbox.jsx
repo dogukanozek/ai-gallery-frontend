@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { resolveMediaUrl } from "../api/photos";
 
 function formatBytes(bytes) {
@@ -37,18 +37,44 @@ export function Lightbox({
   const [showInfo, setShowInfo] = useState(false);
   const [copiedOcr, setCopiedOcr] = useState(false);
   const [ocrExpanded, setOcrExpanded] = useState(false);
+  const copyTimerRef = useRef(null);
 
   useEffect(() => {
     setIsZoomed(false);
     setCopiedOcr(false);
     setOcrExpanded(false);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
   }, [photo?.id]);
 
   useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     const handleKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
-      if (event.key === "ArrowLeft" && hasPrev) onPrev();
-      if (event.key === "ArrowRight" && hasNext) onNext();
+      const tag = event.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || event.target?.isContentEditable) {
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+      if (event.key === "ArrowLeft" && hasPrev) {
+        event.preventDefault();
+        onPrev();
+      }
+      if (event.key === "ArrowRight" && hasNext) {
+        event.preventDefault();
+        onNext();
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
@@ -57,8 +83,9 @@ export function Lightbox({
   if (!photo) return null;
 
   const imageSrc = isZoomed
-    ? resolveMediaUrl(photo.original_url)
-    : resolveMediaUrl(photo.thumb_1080_url);
+    ? resolveMediaUrl(photo.original_url || photo.thumb_1080_url || photo.thumb_300_url)
+    : resolveMediaUrl(photo.thumb_1080_url || photo.thumb_300_url || photo.original_url);
+  const downloadHref = resolveMediaUrl(photo.download_url);
 
   const exif = photo.exif_data || {};
 
@@ -144,28 +171,31 @@ export function Lightbox({
             </svg>
           </button>
 
-          <a
-            href={resolveMediaUrl(photo.download_url)}
-            download={photo.original_filename}
-            className="lightbox-icon-btn"
-            title="Download original"
-            aria-label="Download original"
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          {downloadHref && (
+            <a
+              href={downloadHref}
+              download={photo.original_filename}
+              rel="noopener noreferrer"
+              className="lightbox-icon-btn"
+              title="Download original"
+              aria-label="Download original"
             >
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="7 10 12 15 17 10" />
-              <line x1="12" y1="15" x2="12" y2="3" />
-            </svg>
-          </a>
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+            </a>
+          )}
 
           <button
             type="button"
@@ -224,11 +254,13 @@ export function Lightbox({
             }`}
             onClick={() => setIsZoomed((prev) => !prev)}
           >
-            <img
-              src={imageSrc}
-              alt={photo.original_filename}
-              className="lightbox-img"
-            />
+            {imageSrc && (
+              <img
+                src={imageSrc}
+                alt={photo.original_filename}
+                className="lightbox-img"
+              />
+            )}
           </div>
 
           {hasNext && (
@@ -390,9 +422,37 @@ export function Lightbox({
                       type="button"
                       className="secondary-btn ocr-copy-btn"
                       onClick={async () => {
-                        await navigator.clipboard.writeText(formattedOcr);
-                        setCopiedOcr(true);
-                        setTimeout(() => setCopiedOcr(false), 2000);
+                        let copied = false;
+                        try {
+                          if (navigator.clipboard?.writeText) {
+                            await navigator.clipboard.writeText(formattedOcr);
+                            copied = true;
+                          }
+                        } catch {
+                          copied = false;
+                        }
+                        if (!copied) {
+                          try {
+                            const ta = document.createElement("textarea");
+                            ta.value = formattedOcr;
+                            ta.style.position = "fixed";
+                            ta.style.opacity = "0";
+                            document.body.appendChild(ta);
+                            ta.select();
+                            copied = document.execCommand("copy");
+                            document.body.removeChild(ta);
+                          } catch {
+                            copied = false;
+                          }
+                        }
+                        if (copied) {
+                          setCopiedOcr(true);
+                          if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+                          copyTimerRef.current = setTimeout(() => {
+                            setCopiedOcr(false);
+                            copyTimerRef.current = null;
+                          }, 2000);
+                        }
                       }}
                     >
                       {copiedOcr ? "Copied!" : "Copy Text"}

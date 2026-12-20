@@ -1,9 +1,11 @@
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { apiClient } from "../api/client";
 import {
   bulkDeletePhotos,
   bulkFavoritePhotos,
@@ -15,7 +17,6 @@ import {
   fetchSimilarFrames,
   hybridSearchPhotos,
   reprocessPhotos,
-  semanticSearchPhotos,
   togglePhotoFavorite,
   triggerLibraryScan,
 } from "../api/photos";
@@ -23,11 +24,40 @@ import {
 export function useInfinitePhotos(filters = {}, { enabled = true } = {}) {
   return useInfiniteQuery({
     queryKey: ["photos", filters],
-    queryFn: ({ pageParam }) =>
-      fetchPhotos({ ...filters, cursor: pageParam || null }),
+    queryFn: ({ pageParam, signal }) =>
+      fetchPhotos({ ...filters, cursor: pageParam || null }, apiClient, signal),
     initialPageParam: null,
     getNextPageParam: (lastPage) => lastPage.nextCursor || undefined,
     enabled,
+  });
+}
+
+function patchFavoriteInCache(queryClient, targetIds, isFavorite) {
+  const idSet = new Set(targetIds);
+  queryClient.setQueriesData({ queryKey: ["photos"] }, (old) => {
+    if (!old) return old;
+    if (Array.isArray(old.pages)) {
+      return {
+        ...old,
+        pages: old.pages.map((page) => ({
+          ...page,
+          results: Array.isArray(page.results)
+            ? page.results.map((p) =>
+                idSet.has(p.id) ? { ...p, is_favorite: isFavorite } : p
+              )
+            : page.results,
+        })),
+      };
+    }
+    if (Array.isArray(old.results)) {
+      return {
+        ...old,
+        results: old.results.map((p) =>
+          idSet.has(p.id) ? { ...p, is_favorite: isFavorite } : p
+        ),
+      };
+    }
+    return old;
   });
 }
 
@@ -36,8 +66,16 @@ export function useTogglePhotoFavorite() {
   return useMutation({
     mutationFn: ({ photoId, isFavorite }) =>
       togglePhotoFavorite(photoId, isFavorite),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["photos"] });
+    onMutate: async ({ photoId, isFavorite }) => {
+      await queryClient.cancelQueries({ queryKey: ["photos"] });
+      const snapshots = queryClient.getQueriesData({ queryKey: ["photos"] });
+      patchFavoriteInCache(queryClient, [photoId], isFavorite);
+      return { snapshots };
+    },
+    onError: (_err, _vars, context) => {
+      for (const [key, data] of context?.snapshots || []) {
+        queryClient.setQueryData(key, data);
+      }
     },
   });
 }
@@ -47,8 +85,16 @@ export function useBulkFavoritePhotos() {
   return useMutation({
     mutationFn: ({ photoIds, isFavorite }) =>
       bulkFavoritePhotos(photoIds, isFavorite),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["photos"] });
+    onMutate: async ({ photoIds, isFavorite }) => {
+      await queryClient.cancelQueries({ queryKey: ["photos"] });
+      const snapshots = queryClient.getQueriesData({ queryKey: ["photos"] });
+      patchFavoriteInCache(queryClient, photoIds, isFavorite);
+      return { snapshots };
+    },
+    onError: (_err, _vars, context) => {
+      for (const [key, data] of context?.snapshots || []) {
+        queryClient.setQueryData(key, data);
+      }
     },
   });
 }
@@ -60,10 +106,12 @@ export function useBulkDeletePhotos() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["photos"] });
       queryClient.invalidateQueries({ queryKey: ["albums"] });
+      queryClient.invalidateQueries({ queryKey: ["people"] });
+      queryClient.invalidateQueries({ queryKey: ["gallery", "ai-status"] });
+      queryClient.invalidateQueries({ queryKey: ["gallery", "filter-options"] });
     },
   });
 }
-
 
 export function useReprocessPhotos() {
   const queryClient = useQueryClient();
@@ -77,22 +125,14 @@ export function useReprocessPhotos() {
   });
 }
 
-
-export function useSemanticSearch(query, enabled = true) {
-  const trimmed = (query || "").trim();
-  return useQuery({
-    queryKey: ["photos", "semantic", trimmed],
-    queryFn: () => semanticSearchPhotos({ query: trimmed }),
-    enabled: Boolean(enabled && trimmed.length >= 2),
-  });
-}
-
 export function useHybridSearch(params, enabled = false) {
   const trimmed = (params?.query || "").trim();
   return useQuery({
     queryKey: ["photos", "hybrid", { ...params, query: trimmed }],
-    queryFn: () => hybridSearchPhotos({ ...params, query: trimmed }),
+    queryFn: ({ signal }) =>
+      hybridSearchPhotos({ ...params, query: trimmed }, apiClient, signal),
     enabled: Boolean(enabled && trimmed.length >= 2),
+    placeholderData: keepPreviousData,
     staleTime: 15000,
   });
 }
@@ -100,9 +140,12 @@ export function useHybridSearch(params, enabled = false) {
 export function useHybridSearchSession(sessionId, enabled = false) {
   return useQuery({
     queryKey: ["photos", "hybrid-session", sessionId],
-    queryFn: () => fetchHybridSearchSession(sessionId),
+    queryFn: ({ signal }) =>
+      fetchHybridSearchSession(sessionId, apiClient, signal),
     enabled: Boolean(enabled && sessionId),
+    retry: 1,
     refetchInterval: (query) => {
+      if (query.state.status === "error") return false;
       const st = query.state.data?.status;
       if (st === "completed" || st === "failed") return false;
       return 1200;
@@ -113,10 +156,11 @@ export function useHybridSearchSession(sessionId, enabled = false) {
 export function useSimilarFrames(threshold = 0.9) {
   return useQuery({
     queryKey: ["photos", "similar", threshold],
-    queryFn: () => fetchSimilarFrames({ threshold }),
+    queryFn: ({ signal }) =>
+      fetchSimilarFrames({ threshold }, apiClient, signal),
+    placeholderData: keepPreviousData,
   });
 }
-
 
 export function useAIStatus({ forcePoll = false } = {}) {
   return useQuery({
@@ -139,7 +183,7 @@ export function useLibraryScanStatus() {
     queryFn: () => fetchLibraryScanStatus(),
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      return status === "scanning" ? 2000 : 15000;
+      return status === "scanning" || status === "queued" ? 2000 : 15000;
     },
   });
 }
@@ -151,8 +195,6 @@ export function useTriggerLibraryScan() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["gallery", "library-status"] });
       queryClient.invalidateQueries({ queryKey: ["gallery", "ai-status"] });
-      queryClient.invalidateQueries({ queryKey: ["photos"] });
-      queryClient.invalidateQueries({ queryKey: ["gallery", "filter-options"] });
     },
   });
 }

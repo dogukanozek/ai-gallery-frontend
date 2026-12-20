@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { resolveMediaUrl } from "../api/photos";
 import { decodeBlurHashToDataUrl } from "../utils/blurhash";
 
@@ -65,7 +65,7 @@ function CheckIcon({ size = 13 }) {
   );
 }
 
-function PhotoTile({
+const PhotoTile = memo(function PhotoTile({
   photo,
   width,
   height,
@@ -75,6 +75,7 @@ function PhotoTile({
   onOpenPhoto,
 }) {
   const imgRef = useRef(null);
+  const thumbUrl = resolveMediaUrl(photo.thumb_300_url);
   const blurhashDataUrl = useMemo(
     () => decodeBlurHashToDataUrl(photo.blurhash),
     [photo.blurhash]
@@ -90,20 +91,31 @@ function PhotoTile({
     if (img && img.complete && img.naturalWidth > 0) {
       setLoaded(true);
     }
-  }, [blurhashDataUrl, photo.thumb_300_url]);
+  }, [blurhashDataUrl, thumbUrl]);
+
+  const activateTile = () => {
+    if (selectionMode) {
+      onToggleSelect(photo.id);
+    } else {
+      onOpenPhoto(photo);
+    }
+  };
 
   return (
     <div
       className={`photo-tile ${isSelected ? "photo-tile-selected" : ""}`}
+      role="button"
+      tabIndex={0}
+      aria-label={photo.original_filename}
       style={{
         width: `${width}px`,
         height: `${height}px`,
       }}
-      onClick={() => {
-        if (selectionMode) {
-          onToggleSelect(photo.id);
-        } else {
-          onOpenPhoto(photo);
+      onClick={activateTile}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          activateTile();
         }
       }}
     >
@@ -115,16 +127,18 @@ function PhotoTile({
           backgroundPosition: "center",
         }}
       >
-        <img
-          ref={imgRef}
-          src={resolveMediaUrl(photo.thumb_300_url)}
-          alt={photo.original_filename}
-          loading="lazy"
-          decoding="async"
-          onLoad={() => setLoaded(true)}
-          onError={() => setLoaded(true)}
-          className={`photo-tile-img ${loaded ? "photo-tile-img-loaded" : ""}`}
-        />
+        {thumbUrl && (
+          <img
+            ref={imgRef}
+            src={thumbUrl}
+            alt={photo.original_filename}
+            loading="lazy"
+            decoding="async"
+            onLoad={() => setLoaded(true)}
+            onError={() => setLoaded(true)}
+            className={`photo-tile-img ${loaded ? "photo-tile-img-loaded" : ""}`}
+          />
+        )}
         <div className="photo-tile-scrim" aria-hidden="true" />
       </div>
 
@@ -178,7 +192,7 @@ function PhotoTile({
       )}
     </div>
   );
-}
+});
 
 function formatGroupDate(isoString) {
   if (!isoString) return "Unknown Date";
@@ -196,13 +210,19 @@ function formatGroupDate(isoString) {
 
 function getDateKey(isoString) {
   if (!isoString) return "unknown";
-  return isoString.slice(0, 10);
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return "unknown";
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
 export function VirtualPhotoGrid({
   photos,
   selectedIds,
   selectionMode,
+  groupByDate = true,
   onToggleSelect,
   onToggleSelectGroup,
   onOpenPhoto,
@@ -217,18 +237,26 @@ export function VirtualPhotoGrid({
     const el = scrollRef.current;
     if (!el) return undefined;
 
+    let rafId = null;
     const updateWidth = () => {
-      // Account for scrollbar / inner width cleanly
-      const width = el.clientWidth - 4;
-      if (width > 120) {
-        setContainerWidth(width);
-      }
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        const width = el.clientWidth - 4;
+        if (width > 120) {
+          setContainerWidth(width);
+        }
+      });
     };
-    updateWidth();
+    const initial = el.clientWidth - 4;
+    if (initial > 120) setContainerWidth(initial);
 
     const observer = new ResizeObserver(updateWidth);
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const targetRowHeight = useMemo(() => {
@@ -239,31 +267,43 @@ export function VirtualPhotoGrid({
 
   const rows = useMemo(() => {
     const grouped = new Map();
-    for (const photo of photos) {
-      const key = getDateKey(photo.display_date);
-      if (!grouped.has(key)) {
-        grouped.set(key, {
-          label: formatGroupDate(photo.display_date),
-          items: [],
+    if (!groupByDate) {
+      grouped.set("results", {
+        label: null,
+        items: photos.map((photo) => ({
+          photo,
+          aspect: clampAspectRatio(photo.width, photo.height),
+        })),
+      });
+    } else {
+      for (const photo of photos) {
+        const key = getDateKey(photo.display_date);
+        if (!grouped.has(key)) {
+          grouped.set(key, {
+            label: formatGroupDate(photo.display_date),
+            items: [],
+          });
+        }
+        grouped.get(key).items.push({
+          photo,
+          aspect: clampAspectRatio(photo.width, photo.height),
         });
       }
-      grouped.get(key).items.push({
-        photo,
-        aspect: clampAspectRatio(photo.width, photo.height),
-      });
     }
 
     const flatRows = [];
     for (const [dateKey, group] of grouped.entries()) {
-      const groupPhotoIds = group.items.map((item) => item.photo.id);
-      flatRows.push({
-        type: "header",
-        key: `header-${dateKey}`,
-        label: group.label,
-        count: group.items.length,
-        photoIds: groupPhotoIds,
-        height: HEADER_HEIGHT,
-      });
+      if (group.label) {
+        const groupPhotoIds = group.items.map((item) => item.photo.id);
+        flatRows.push({
+          type: "header",
+          key: `header-${dateKey}`,
+          label: group.label,
+          count: group.items.length,
+          photoIds: groupPhotoIds,
+          height: HEADER_HEIGHT,
+        });
+      }
 
       let currentRow = [];
       let aspectSum = 0;
@@ -329,11 +369,12 @@ export function VirtualPhotoGrid({
     }
 
     return flatRows;
-  }, [photos, containerWidth, targetRowHeight]);
+  }, [photos, containerWidth, targetRowHeight, groupByDate]);
 
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
+    getItemKey: (index) => rows[index]?.key ?? index,
     estimateSize: (index) => rows[index]?.height ?? targetRowHeight + GAP_PX,
     overscan: 6,
   });
