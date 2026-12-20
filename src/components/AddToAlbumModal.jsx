@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   useAlbums,
   useCreateAlbum,
   useUpdateAlbumPhotos,
 } from "../hooks/useAlbums";
 
-export function AddToAlbumModal({ photoIds, onClose }) {
+export function AddToAlbumModal({ photoIds, onClose, onSuccess }) {
   const [newTitle, setNewTitle] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
   const albumsQuery = useAlbums();
   const createAlbum = useCreateAlbum();
   const updateAlbumPhotos = useUpdateAlbumPhotos();
@@ -14,27 +15,52 @@ export function AddToAlbumModal({ photoIds, onClose }) {
   const albums =
     albumsQuery.data?.pages?.flatMap((page) => page.results || []) || [];
 
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   const handleCreateAndAdd = async (event) => {
     event.preventDefault();
     const trimmed = newTitle.trim();
     if (!trimmed) return;
-    await createAlbum.mutateAsync({ title: trimmed, photoIds });
-    onClose();
+    setErrorMsg("");
+    try {
+      await createAlbum.mutateAsync({ title: trimmed, photoIds });
+      (onSuccess || onClose)();
+    } catch (err) {
+      setErrorMsg(err?.message || "Failed creating album.");
+    }
   };
 
   const handlePickAlbum = async (albumId) => {
-    await updateAlbumPhotos.mutateAsync({
-      albumId,
-      photoIds,
-      action: "add",
-    });
-    onClose();
+    setErrorMsg("");
+    try {
+      await updateAlbumPhotos.mutateAsync({
+        albumId,
+        photoIds,
+        action: "add",
+      });
+      (onSuccess || onClose)();
+    } catch (err) {
+      setErrorMsg(err?.message || "Failed adding photos to album.");
+    }
   };
 
   const isBusy = createAlbum.isPending || updateAlbumPhotos.isPending;
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true">
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="modal-card">
         <div className="modal-header">
           <h3>Add {photoIds.length} photo(s) to Album</h3>
@@ -76,8 +102,19 @@ export function AddToAlbumModal({ photoIds, onClose }) {
           </button>
         </form>
 
+        {errorMsg && (
+          <div className="notice-banner text-error" role="alert">
+            {errorMsg}
+          </div>
+        )}
+
         <div className="modal-album-list">
-          {albums.length === 0 && (
+          {albumsQuery.isError && (
+            <p className="modal-empty text-error">
+              Could not load albums: {albumsQuery.error?.message || "Unknown error"}
+            </p>
+          )}
+          {!albumsQuery.isError && albums.length === 0 && (
             <p className="modal-empty">No existing albums yet.</p>
           )}
           {albums.map((album) => (
@@ -92,6 +129,16 @@ export function AddToAlbumModal({ photoIds, onClose }) {
               <span className="modal-album-count">{album.photo_count}</span>
             </button>
           ))}
+          {albumsQuery.hasNextPage && (
+            <button
+              type="button"
+              className="secondary-btn"
+              disabled={albumsQuery.isFetchingNextPage}
+              onClick={() => albumsQuery.fetchNextPage()}
+            >
+              {albumsQuery.isFetchingNextPage ? "Loading..." : "Load More Albums"}
+            </button>
+          )}
         </div>
       </div>
     </div>

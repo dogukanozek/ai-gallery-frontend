@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { resolveMediaUrl } from "../api/photos";
 import { useBulkDeletePhotos, useSimilarFrames } from "../hooks/usePhotos";
 
@@ -16,12 +16,19 @@ function formatBytes(bytes) {
 
 export function SimilarFramesPage() {
   const [threshold, setThreshold] = useState(0.9);
+  const [debouncedThreshold, setDebouncedThreshold] = useState(0.9);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [actionError, setActionError] = useState("");
 
-  const similarQuery = useSimilarFrames(threshold);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedThreshold(threshold), 250);
+    return () => clearTimeout(timer);
+  }, [threshold]);
+
+  const similarQuery = useSimilarFrames(debouncedThreshold);
   const bulkDelete = useBulkDeletePhotos();
 
-  const groups = similarQuery.data?.groups || [];
+  const groups = (similarQuery.data?.groups || []).filter((g) => Array.isArray(g.photos) && g.photos.length > 0);
 
   const toggleSelect = (photoId) => {
     setSelectedIds((prev) => {
@@ -53,8 +60,13 @@ export function SimilarFramesPage() {
     ) {
       return;
     }
-    await bulkDelete.mutateAsync(ids);
-    setSelectedIds(new Set());
+    setActionError("");
+    try {
+      await bulkDelete.mutateAsync(ids);
+      setSelectedIds(new Set());
+    } catch (err) {
+      setActionError(err?.message || "Failed deleting selected photos.");
+    }
   };
 
   return (
@@ -103,11 +115,31 @@ export function SimilarFramesPage() {
         </div>
       </div>
 
+      {actionError && (
+        <div className="notice-banner text-error" role="alert">
+          {actionError}
+        </div>
+      )}
+
       {similarQuery.isLoading && (
         <div className="empty-state-card">Analyzing consecutive frames...</div>
       )}
 
-      {!similarQuery.isLoading && groups.length === 0 && (
+      {similarQuery.isError && (
+        <div className="empty-state-card text-error">
+          <h2>Could Not Load Similar Frames</h2>
+          <p>{similarQuery.error?.message || "Unknown error"}</p>
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => similarQuery.refetch()}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {!similarQuery.isLoading && !similarQuery.isError && groups.length === 0 && (
         <div className="empty-state-card">
           <h2>No Similar Frame Groups Found</h2>
           <p>
@@ -140,19 +172,30 @@ export function SimilarFramesPage() {
             <div className="similar-frames-row">
               {group.photos.map((photo, index) => {
                 const isSelected = selectedIds.has(photo.id);
+                const thumbUrl = resolveMediaUrl(photo.thumb_300_url);
                 return (
                   <div
                     key={photo.id}
+                    role="button"
+                    tabIndex={0}
                     className={`similar-frame-item ${
                       isSelected ? "similar-frame-selected" : ""
                     }`}
                     onClick={() => toggleSelect(photo.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleSelect(photo.id);
+                      }
+                    }}
                   >
-                    <img
-                      src={resolveMediaUrl(photo.thumb_300_url)}
-                      alt={photo.original_filename}
-                      className="similar-frame-img"
-                    />
+                    {thumbUrl && (
+                      <img
+                        src={thumbUrl}
+                        alt={photo.original_filename}
+                        className="similar-frame-img"
+                      />
+                    )}
                     <div className="similar-frame-meta">
                       <div className="similar-frame-name" title={photo.original_filename}>
                         {index === 0 ? "★ " : ""}

@@ -79,12 +79,16 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
   const handleRenameSubmit = async (event) => {
     event.preventDefault();
     if (!editingPerson) return;
-    await renamePerson.mutateAsync({
-      clusterId: editingPerson.id,
-      name: nameInput.trim() || null,
-    });
-    setEditingPerson(null);
-    setNameInput("");
+    try {
+      await renamePerson.mutateAsync({
+        clusterId: editingPerson.id,
+        name: nameInput.trim() || null,
+      });
+      setEditingPerson(null);
+      setNameInput("");
+    } catch (err) {
+      setFeedback(err?.message || "Failed renaming person.");
+    }
   };
 
   const handleFilterTogether = () => {
@@ -97,17 +101,29 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
   const handleMergeSelected = async () => {
     const ids = Array.from(selectedIds);
     if (ids.length < 2) return;
+    // Prefer a named cluster as the merge target so user labels are preserved
+    const selectedPeople = ids
+      .map((id) => people.find((p) => p.id === id))
+      .filter(Boolean);
+    const preferredTarget =
+      selectedPeople.find((p) => p.name && p.name.trim()) || selectedPeople[0];
+    const targetClusterId = preferredTarget ? preferredTarget.id : ids[0];
+    const sourceClusterIds = ids.filter((id) => id !== targetClusterId);
+    const targetLabel = preferredTarget?.name || "Unnamed group";
     if (
       !window.confirm(
-        `Merge ${ids.length} selected people into one person?`
+        `Merge ${ids.length} selected people into "${targetLabel}"?`
       )
     ) {
       return;
     }
-    const [targetClusterId, ...sourceClusterIds] = ids;
-    await mergePeople.mutateAsync({ targetClusterId, sourceClusterIds });
-    setSelectedIds(new Set());
-    setFeedback(`Merged ${ids.length} groups into one person.`);
+    try {
+      await mergePeople.mutateAsync({ targetClusterId, sourceClusterIds });
+      setSelectedIds(new Set());
+      setFeedback(`Merged ${ids.length} groups into "${targetLabel}".`);
+    } catch (err) {
+      setFeedback(err?.message || "Failed merging selected people.");
+    }
   };
 
   const handleDeleteSingle = async (person) => {
@@ -119,14 +135,18 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
     ) {
       return;
     }
-    await deletePerson.mutateAsync(person.id);
-    setSelectedIds((prev) => {
-      if (!prev.has(person.id)) return prev;
-      const next = new Set(prev);
-      next.delete(person.id);
-      return next;
-    });
-    setFeedback(`Removed "${label}" from People.`);
+    try {
+      await deletePerson.mutateAsync(person.id);
+      setSelectedIds((prev) => {
+        if (!prev.has(person.id)) return prev;
+        const next = new Set(prev);
+        next.delete(person.id);
+        return next;
+      });
+      setFeedback(`Removed "${label}" from People.`);
+    } catch (err) {
+      setFeedback(err?.message || "Failed removing person.");
+    }
   };
 
   const handleDeleteSelected = async () => {
@@ -139,11 +159,15 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
     ) {
       return;
     }
-    const res = await bulkDeletePeople.mutateAsync(ids);
-    setSelectedIds(new Set());
-    setFeedback(
-      `Removed ${res?.deleted_count ?? ids.length} face group(s) from People.`
-    );
+    try {
+      const res = await bulkDeletePeople.mutateAsync(ids);
+      setSelectedIds(new Set());
+      setFeedback(
+        `Removed ${res?.deleted_count ?? ids.length} face group(s) from People.`
+      );
+    } catch (err) {
+      setFeedback(err?.message || "Failed removing selected people.");
+    }
   };
 
   const handleRunRecluster = async (event) => {
@@ -151,19 +175,23 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
     const presetObj =
       REGROUP_PRESETS.find((item) => item.id === selectedPreset) ||
       REGROUP_PRESETS[1];
-    const summary = await reclusterPeople.mutateAsync({
-      threshold: presetObj.threshold,
-      resetAll: !keepNamed,
-    });
-    setSelectedIds(new Set());
-    setShowReclusterModal(false);
-    setFeedback(
-      `Regrouped ${summary?.total_processed ?? 0} face(s) using ${
-        presetObj.title
-      } matching: ${summary?.assigned_existing ?? 0} matched existing, ${
-        summary?.created_clusters ?? 0
-      } new group(s).`
-    );
+    try {
+      const summary = await reclusterPeople.mutateAsync({
+        threshold: presetObj.threshold,
+        resetAll: !keepNamed,
+      });
+      setSelectedIds(new Set());
+      setShowReclusterModal(false);
+      setFeedback(
+        `Regrouped ${summary?.total_processed ?? 0} face(s) using ${
+          presetObj.title
+        } matching: ${summary?.assigned_existing ?? 0} matched existing, ${
+          summary?.created_clusters ?? 0
+        } new group(s).`
+      );
+    } catch (err) {
+      setFeedback(err?.message || "Failed regrouping faces.");
+    }
   };
 
   return (
@@ -264,7 +292,21 @@ export function PeoplePage({ onFilterPhotosByPeople }) {
         <div className="empty-state-card">Loading detected people...</div>
       )}
 
-      {!peopleQuery.isLoading && people.length === 0 && (
+      {peopleQuery.isError && (
+        <div className="empty-state-card text-error">
+          <h2>Could Not Load People</h2>
+          <p>{peopleQuery.error?.message || "Unknown error"}</p>
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => peopleQuery.refetch()}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {!peopleQuery.isLoading && !peopleQuery.isError && people.length === 0 && (
         <div className="empty-state-card">
           <h2>No Faces Detected Yet</h2>
           <p>

@@ -11,6 +11,7 @@ export function AlbumsPage({ onOpenAlbum }) {
   const [newTitle, setNewTitle] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [editingTitle, setEditingTitle] = useState("");
+  const [actionError, setActionError] = useState("");
 
   const albumsQuery = useAlbums();
   const createAlbum = useCreateAlbum();
@@ -24,23 +25,38 @@ export function AlbumsPage({ onOpenAlbum }) {
     event.preventDefault();
     const trimmed = newTitle.trim();
     if (!trimmed) return;
-    await createAlbum.mutateAsync({ title: trimmed });
-    setNewTitle("");
+    setActionError("");
+    try {
+      await createAlbum.mutateAsync({ title: trimmed });
+      setNewTitle("");
+    } catch (err) {
+      setActionError(err?.message || "Failed creating album.");
+    }
   };
 
   const handleRenameSubmit = async (albumId) => {
     const trimmed = editingTitle.trim();
     if (!trimmed) return;
-    await updateAlbum.mutateAsync({ albumId, payload: { title: trimmed } });
-    setEditingId(null);
-    setEditingTitle("");
+    setActionError("");
+    try {
+      await updateAlbum.mutateAsync({ albumId, payload: { title: trimmed } });
+      setEditingId(null);
+      setEditingTitle("");
+    } catch (err) {
+      setActionError(err?.message || "Failed renaming album.");
+    }
   };
 
   const handleDelete = async (album) => {
     if (!window.confirm(`Delete album "${album.title}"? Photos remain in library.`)) {
       return;
     }
-    await deleteAlbum.mutateAsync(album.id);
+    setActionError("");
+    try {
+      await deleteAlbum.mutateAsync(album.id);
+    } catch (err) {
+      setActionError(err?.message || "Failed deleting album.");
+    }
   };
 
   return (
@@ -84,11 +100,31 @@ export function AlbumsPage({ onOpenAlbum }) {
         </form>
       </div>
 
+      {actionError && (
+        <div className="notice-banner text-error" role="alert">
+          {actionError}
+        </div>
+      )}
+
       {albumsQuery.isLoading && (
         <div className="empty-state-card">Loading albums...</div>
       )}
 
-      {!albumsQuery.isLoading && albums.length === 0 && (
+      {albumsQuery.isError && (
+        <div className="empty-state-card text-error">
+          <h2>Could Not Load Albums</h2>
+          <p>{albumsQuery.error?.message || "Unknown error"}</p>
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => albumsQuery.refetch()}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {!albumsQuery.isLoading && !albumsQuery.isError && albums.length === 0 && (
         <div className="empty-state-card">
           <h2>No Albums Yet</h2>
           <p>
@@ -110,7 +146,10 @@ export function AlbumsPage({ onOpenAlbum }) {
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") onOpenAlbum(album);
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onOpenAlbum(album);
+                    }
                   }}
                 >
                   {album.cover_thumb_300_url ? (
@@ -172,6 +211,7 @@ export function AlbumsPage({ onOpenAlbum }) {
                       className="album-overlay-btn album-overlay-btn-danger"
                       title="Delete album"
                       aria-label={`Delete ${album.title}`}
+                      disabled={deleteAlbum.isPending}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleDelete(album);
@@ -197,18 +237,28 @@ export function AlbumsPage({ onOpenAlbum }) {
 
                 <div className="album-card-body">
                   {isEditing ? (
-                    <div className="album-rename-row">
+                    <form
+                      className="album-rename-row"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        handleRenameSubmit(album.id);
+                      }}
+                    >
                       <input
                         type="text"
                         className="text-input"
                         value={editingTitle}
+                        disabled={updateAlbum.isPending}
                         onChange={(e) => setEditingTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") setEditingId(null);
+                        }}
                         autoFocus
                       />
                       <button
-                        type="button"
+                        type="submit"
                         className="primary-btn"
-                        onClick={() => handleRenameSubmit(album.id)}
+                        disabled={updateAlbum.isPending || !editingTitle.trim()}
                       >
                         Save
                       </button>
@@ -219,7 +269,7 @@ export function AlbumsPage({ onOpenAlbum }) {
                       >
                         Cancel
                       </button>
-                    </div>
+                    </form>
                   ) : (
                     <>
                       <div className="album-card-title" title={album.title}>
@@ -235,6 +285,19 @@ export function AlbumsPage({ onOpenAlbum }) {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {albumsQuery.hasNextPage && (
+        <div style={{ display: "flex", justifyContent: "center", marginTop: "20px" }}>
+          <button
+            type="button"
+            className="secondary-btn"
+            disabled={albumsQuery.isFetchingNextPage}
+            onClick={() => albumsQuery.fetchNextPage()}
+          >
+            {albumsQuery.isFetchingNextPage ? "Loading more..." : "Load More Albums"}
+          </button>
         </div>
       )}
     </section>
