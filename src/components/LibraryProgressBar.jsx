@@ -5,21 +5,27 @@ export function LibraryProgressBar({ libraryStatus, aiStats, isSyncing }) {
   const total = aiStats?.total ?? 0;
   const completed = aiStats?.completed ?? 0;
   const mediaPending = aiStats?.media_pending ?? 0;
+  const mediaFailed = aiStats?.media_failed ?? 0;
   const pending = aiStats?.pending ?? 0;
   const processing = aiStats?.processing ?? 0;
   const failed = aiStats?.failed ?? 0;
-  const remaining = mediaPending + pending + processing;
+  const totalFailed = failed + mediaFailed;
+  const remaining = Math.max(
+    0,
+    mediaPending + Math.max(0, pending - mediaFailed) + processing
+  );
 
   const isProcessing = remaining > 0;
+  const hasFailures = totalFailed > 0;
 
-  if (!isScanning && !isProcessing) {
+  if (!isScanning && !isProcessing && !hasFailures) {
     return null;
   }
 
   const filesSeen = libraryStatus?.files_seen ?? 0;
   const added = libraryStatus?.added ?? 0;
   const denominator = total > 0 ? total : 0;
-  const doneCount = completed + failed;
+  const doneCount = Math.min(denominator, completed + totalFailed);
   const percent =
     denominator > 0
       ? Math.min(100, Math.round((doneCount / denominator) * 100))
@@ -27,6 +33,10 @@ export function LibraryProgressBar({ libraryStatus, aiStats, isSyncing }) {
 
   const headline = isScanning
     ? "Scanning folders..."
+    : !isProcessing && hasFailures
+    ? mediaFailed > 0
+      ? "Media processing failed"
+      : "Processing finished with errors"
     : mediaPending > 0
     ? "Preparing photos..."
     : "Processing photos...";
@@ -64,6 +74,11 @@ export function LibraryProgressBar({ libraryStatus, aiStats, isSyncing }) {
           <span className="library-progress-stat">
             Remaining: <strong>{remaining}</strong>
           </span>
+          {mediaFailed > 0 && (
+            <span className="library-progress-stat library-progress-stat-error">
+              Media failed: <strong>{mediaFailed}</strong>
+            </span>
+          )}
           {failed > 0 && (
             <span className="library-progress-stat library-progress-stat-error">
               Failed: <strong>{failed}</strong>
