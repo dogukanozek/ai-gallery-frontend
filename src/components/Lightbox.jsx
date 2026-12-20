@@ -314,7 +314,7 @@ export function Lightbox({
               )}
               <div className="exif-row">
                 <dt>AI Description</dt>
-                <dd>{photo.ai_caption || "Pending..."}</dd>
+                <dd>{photo.ai_caption || "Not generated yet (runs on deep search)"}</dd>
               </div>
               {photo.vlm_answer && (
                 <div className="exif-row">
