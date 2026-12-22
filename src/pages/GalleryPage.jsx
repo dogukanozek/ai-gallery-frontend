@@ -262,6 +262,26 @@ export function GalleryPage({
     if (!isSemanticActive) photosQuery.fetchNextPage();
   }, [isSemanticActive, photosQuery]);
 
+  const activeDatePreset = useMemo(() => {
+    if (!dateFrom && !dateTo) return "any";
+    const now = new Date();
+    const todayStr = toIsoDate(now);
+    if (dateFrom === todayStr && dateTo === todayStr) return "today";
+    const start7 = new Date(now);
+    start7.setDate(start7.getDate() - 6);
+    if (dateFrom === toIsoDate(start7) && dateTo === todayStr) return "7d";
+    const start30 = new Date(now);
+    start30.setDate(start30.getDate() - 29);
+    if (dateFrom === toIsoDate(start30) && dateTo === todayStr) return "30d";
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    if (dateFrom === toIsoDate(monthStart) && dateTo === todayStr) return "month";
+    const yearMatch = dateFrom.match(/^(\d{4})-01-01$/);
+    if (yearMatch && dateTo === `${yearMatch[1]}-12-31`) {
+      return `year:${yearMatch[1]}`;
+    }
+    return "custom";
+  }, [dateFrom, dateTo]);
+
   const applyDatePreset = (preset) => {
     const now = new Date();
     const todayStr = toIsoDate(now);
@@ -450,18 +470,60 @@ export function GalleryPage({
             >
               <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
             </svg>
-            Filters{detailedFilterCount > 0 ? ` (${detailedFilterCount})` : ""}
+            <span>Filters</span>
+            {detailedFilterCount > 0 && (
+              <span className="filter-count-badge">{detailedFilterCount}</span>
+            )}
           </button>
 
-          <select
-            className="select-input select-pill"
-            value={sortOrder}
-            onChange={(e) => setSortOrder(e.target.value)}
-            aria-label="Sort order"
-          >
-            <option value="newest">Newest First</option>
-            <option value="oldest">Oldest First</option>
-          </select>
+          <div className="sort-segmented" role="group" aria-label="Sort order">
+            <button
+              type="button"
+              className={`sort-segment-btn ${
+                sortOrder === "newest" ? "sort-segment-btn-active" : ""
+              }`}
+              onClick={() => setSortOrder("newest")}
+              aria-pressed={sortOrder === "newest"}
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14M19 12l-7 7-7-7" />
+              </svg>
+              Newest First
+            </button>
+            <button
+              type="button"
+              className={`sort-segment-btn ${
+                sortOrder === "oldest" ? "sort-segment-btn-active" : ""
+              }`}
+              onClick={() => setSortOrder("oldest")}
+              aria-pressed={sortOrder === "oldest"}
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+              Oldest First
+            </button>
+          </div>
 
           <button
             type="button"
@@ -482,48 +544,67 @@ export function GalleryPage({
       {showFilters && (
         <div className="detailed-filters-panel" aria-label="Detailed filters">
           <div className="detailed-filters-grid">
-            <div className="filter-group">
-              <div className="filter-group-label">Date</div>
+            <div className="filter-group filter-group-date">
+              <div className="filter-group-header">
+                <span className="filter-group-label">Date</span>
+                {(dateFrom || dateTo) && (
+                  <button
+                    type="button"
+                    className="filter-clear-link"
+                    onClick={() => applyDatePreset("any")}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
               <div className="filter-chip-row">
                 <button
                   type="button"
-                  className={`mini-chip ${!dateFrom && !dateTo ? "mini-chip-active" : ""}`}
+                  className={`mini-chip ${
+                    activeDatePreset === "any" ? "mini-chip-active" : ""
+                  }`}
                   onClick={() => applyDatePreset("any")}
                 >
                   Any Time
                 </button>
                 <button
                   type="button"
-                  className="mini-chip"
+                  className={`mini-chip ${
+                    activeDatePreset === "today" ? "mini-chip-active" : ""
+                  }`}
                   onClick={() => applyDatePreset("today")}
                 >
                   Today
                 </button>
                 <button
                   type="button"
-                  className="mini-chip"
+                  className={`mini-chip ${
+                    activeDatePreset === "7d" ? "mini-chip-active" : ""
+                  }`}
                   onClick={() => applyDatePreset("7d")}
                 >
                   7 Days
                 </button>
                 <button
                   type="button"
-                  className="mini-chip"
+                  className={`mini-chip ${
+                    activeDatePreset === "30d" ? "mini-chip-active" : ""
+                  }`}
                   onClick={() => applyDatePreset("30d")}
                 >
                   30 Days
                 </button>
                 <button
                   type="button"
-                  className="mini-chip"
+                  className={`mini-chip ${
+                    activeDatePreset === "month" ? "mini-chip-active" : ""
+                  }`}
                   onClick={() => applyDatePreset("month")}
                 >
                   This Month
                 </button>
                 {availableYears.slice(0, 5).map((item) => {
-                  const isYearActive =
-                    dateFrom === `${item.year}-01-01` &&
-                    dateTo === `${item.year}-12-31`;
+                  const isYearActive = activeDatePreset === `year:${item.year}`;
                   return (
                     <button
                       key={item.year}
@@ -541,17 +622,20 @@ export function GalleryPage({
                   <span>From</span>
                   <input
                     type="date"
-                    className="text-input"
+                    className="text-input date-picker-input"
                     value={dateFrom}
+                    max={dateTo || undefined}
                     onChange={(e) => setDateFrom(e.target.value)}
                   />
                 </label>
+                <span className="date-range-sep" aria-hidden="true">–</span>
                 <label className="date-input-field">
                   <span>To</span>
                   <input
                     type="date"
-                    className="text-input"
+                    className="text-input date-picker-input"
                     value={dateTo}
+                    min={dateFrom || undefined}
                     onChange={(e) => setDateTo(e.target.value)}
                   />
                 </label>
@@ -585,7 +669,7 @@ export function GalleryPage({
                     setExactFaceCount("0");
                   }}
                 >
-                  No Faces (0)
+                  No Faces
                 </button>
                 <button
                   type="button"
@@ -688,7 +772,7 @@ export function GalleryPage({
               <div className="filter-group-label">Folder</div>
               <div className="filter-select-stack">
                 <select
-                  className="select-input"
+                  className="select-input select-styled"
                   value={folder}
                   onChange={(e) => setFolder(e.target.value)}
                   aria-label="Filter by folder"
@@ -706,12 +790,15 @@ export function GalleryPage({
 
           {detailedFilterCount > 0 && (
             <div className="detailed-filters-footer">
+              <span className="detailed-filters-summary">
+                {detailedFilterCount} active filter{detailedFilterCount > 1 ? "s" : ""}
+              </span>
               <button
                 type="button"
-                className="secondary-btn"
+                className="secondary-btn filter-reset-btn"
                 onClick={resetDetailedFilters}
               >
-                Reset Detailed Filters
+                Reset Filters
               </button>
             </div>
           )}
